@@ -767,7 +767,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         app.expandedKey = null;
         input.value = '';
         showView('dashboard');
-        showTab('summary');
+        showTab(tabFromHash(location.hash));
         renderDashboard();
       } catch (err) {
         showLoginError(err && err.code === 'invalid_code' ? '코드가 맞지 않아요' : (err && err.message) || '확인하지 못했어요.');
@@ -785,7 +785,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           app.codeHash = stored;
           app.snapshot = snapshot;
           showView('dashboard');
-          showTab('summary');
+          showTab(tabFromHash(location.hash));
           renderDashboard();
           return;
         } catch (err) {
@@ -805,7 +805,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const t = $('show-tests'); if (t) t.checked = false;
       resetPhotos();
       hideChartTip();
-      showTab('orders');
+      showTab('summary');
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
       showLoginError('');
       showView('login');
     }
@@ -1462,6 +1463,24 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       renderPhotoBar();
     }
 
+    /* ---------- 탭 (요약 / 주문 / 사진 = 한 페이지씩) ---------- */
+    function tabFromHash(hash) {
+      const h = String(hash || '').replace(/^#/, '').toLowerCase();
+      return (h === 'orders' || h === 'photos' || h === 'summary') ? h : 'summary';
+    }
+
+    function selectTab(name, opts) {
+      const tab = (name === 'orders' || name === 'photos') ? name : 'summary';
+      const changed = app.tab !== tab;
+      showTab(tab);
+      if (!opts || opts.updateHash !== false) {
+        if (location.hash !== '#' + tab) {
+          try { location.hash = tab; } catch (e) { /* ignore */ }
+        }
+      }
+      if (changed) window.scrollTo(0, 0);
+    }
+
     function showTab(name) {
       const tab = (name === 'orders' || name === 'photos') ? name : 'summary';
       const changed = app.tab !== tab;
@@ -1490,9 +1509,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       $('code-form').addEventListener('submit', handleCodeSubmit);
       $('leave-btn').addEventListener('click', handleLeave);
       $('refresh-btn').addEventListener('click', handleRefresh);
-      $('tab-summary').addEventListener('click', function () { showTab('summary'); });
-      $('tab-orders').addEventListener('click', function () { showTab('orders'); });
-      $('tab-photos').addEventListener('click', function () { showTab('photos'); });
+      $('tab-summary').addEventListener('click', function () { selectTab('summary'); });
+      $('tab-orders').addEventListener('click', function () { selectTab('orders'); });
+      $('tab-photos').addEventListener('click', function () { selectTab('photos'); });
+
+      /* URL 해시(#summary / #orders / #photos)로 새로고침·뒤로가기 유지 (로그인 상태에서만) */
+      window.addEventListener('hashchange', function () {
+        if (!app.snapshot || $('view-dashboard').hidden) return;
+        const tab = tabFromHash(location.hash);
+        if (tab !== app.tab) selectTab(tab, { updateHash: false });
+      });
 
       /* 기간 선택 세그먼트 (7일 / 14일 / 30일 / 전체) */
       document.querySelectorAll('.seg-btn').forEach(function (btn) {
