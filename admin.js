@@ -767,7 +767,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         app.expandedKey = null;
         input.value = '';
         showView('dashboard');
-        showTab(tabFromHash(location.hash));
+        const initialTab = tabFromHash(location.hash);
+        showTab(initialTab);
+        normalizeHash(initialTab);
         renderDashboard();
       } catch (err) {
         showLoginError(err && err.code === 'invalid_code' ? '코드가 맞지 않아요' : (err && err.message) || '확인하지 못했어요.');
@@ -785,7 +787,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           app.codeHash = stored;
           app.snapshot = snapshot;
           showView('dashboard');
-          showTab(tabFromHash(location.hash));
+          const initialTab = tabFromHash(location.hash);
+          showTab(initialTab);
+          normalizeHash(initialTab);
           renderDashboard();
           return;
         } catch (err) {
@@ -925,7 +929,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '어제 ' + formatWon(s.yesterdayRevenue));
       setKpi('kpi-month-rev', kpiNumber(s.monthRevenue) + '<small>원</small>',
         deltaInfo(s.monthRevenue, s.prevMonthRevenue, { unit: 'percent' }),
-        '지난달 같은 기간 ' + formatWon(s.prevMonthRevenue));
+        '지난달 ' + formatWon(s.prevMonthRevenue));
       setKpi('kpi-orders', kpiNumber(s.totalOrders) + '<small>건</small>',
         deltaInfo(s.monthOrders, s.prevMonthOrders, { unit: 'count' }),
         '이번 달 ' + s.monthOrders + '건 · 오늘 ' + s.todayOrders + '건');
@@ -995,7 +999,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       app.tipIndex = null;
       const width = Math.max(280, Math.floor(wrap.clientWidth || 320));
       const narrow = width < 460;
-      const height = narrow ? 176 : 214;
+      const height = narrow ? 160 : 214;
       const days = series.days;
       const n = days.length;
       const padL = 56, padR = 8, padT = 12, padB = 24;
@@ -1479,6 +1483,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         }
       }
       if (changed) window.scrollTo(0, 0);
+    }
+
+    function normalizeHash(tab) {
+      if (location.hash === '#' + tab) return;
+      try { history.replaceState(null, '', '#' + tab); } catch (e) { /* ignore */ }
     }
 
     function showTab(name) {
