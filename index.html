@@ -421,7 +421,7 @@
     .chips{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
 
-  /* 꽃 사진: 사이즈 썸네일 · 1단계 갤러리 · 확대 뷰어 */
+  /* 꽃 사진: 사이즈 썸네일 · 확대 뷰어 */
   .size-thumb{width:56px;height:56px;padding:0;border:none;border-radius:16px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 1px var(--line-strong);cursor:pointer}
   .size-thumb img{display:block;width:100%;height:100%;object-fit:cover}
   .size-thumb .chk{right:2px;bottom:2px}
@@ -430,15 +430,6 @@
   .thumb-count{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:rgba(25,31,40,.72);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
   .item.on .thumb-count{display:none}
 
-  .flower-photo-block{margin:22px 0 6px;padding:16px 14px 14px;border-radius:18px;background:var(--fill)}
-  .flower-photo-title{font-size:15px;font-weight:700;letter-spacing:-.3px;color:var(--ink);margin:0 0 12px}
-  .flower-photo-group + .flower-photo-group{margin-top:14px}
-  .flower-photo-label{display:inline-block;font-size:12px;font-weight:700;color:var(--accent-deep);background:#fff;border-radius:99px;padding:3px 9px;margin:0 0 8px}
-  .flower-photo-scroll{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;padding-bottom:2px}
-  .flower-photo-item{flex:0 0 auto;position:relative;margin:0;padding:0;border:none;width:132px;height:132px;border-radius:14px;overflow:hidden;background:#fff;scroll-snap-align:start;cursor:zoom-in;display:block}
-  .flower-photo-item img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
-  .flower-photo-more{position:absolute;right:6px;bottom:6px;font-size:11px;font-weight:700;color:#fff;background:rgba(25,31,40,.66);border-radius:99px;padding:2px 7px}
-  .flower-photo-note{font-size:11.5px;color:var(--hint);letter-spacing:-.15px;margin:10px 2px 0;line-height:1.45}
 
   /* 전체화면 사진 뷰어 (확대·축소) */
   .photo-viewer{position:fixed;inset:0;z-index:90;background:#0B0F14;color:#fff;overflow:hidden;touch-action:none;overscroll-behavior:contain;animation:pvIn .18s ease both}
@@ -942,7 +933,6 @@ function itemRow(it){
 
 function renderSize(){
   return '<div class="rows">' + SIZES.map(itemRow).join('') + '</div>' +
-    flowerPhotoHTML() +
     '<button type="button" class="linkbtn rv-entry" id="openReviewLink">후기 남기기</button>';
 }
 
@@ -961,26 +951,6 @@ function normalizeFlowerPhotos(doc){
     }
   }
   return out;
-}
-function flowerPhotoHTML(){
-  if (!flowerPhotosLoaded) return '';
-  var groups = [];
-  for (var i = 0; i < SIZES.length; i++){
-    var sz = SIZES[i];
-    var urls = flowerPhotos[sz.id] || [];
-    if (!urls.length) continue;
-    var figs = urls.map(function(u, idx){
-      return '<button type="button" class="flower-photo-item" data-photo-open="' + sz.id + '" data-photo-index="' + idx + '" aria-label="' + escAttr(sz.name + ' 꽃다발 사진 ' + (idx + 1) + ' 크게 보기') + '">' +
-        '<img src="' + escAttr(u) + '" alt="' + escAttr(sz.name + ' 꽃다발 사진 ' + (idx + 1)) + '" loading="lazy" decoding="async">' +
-        (urls.length > 1 && idx === 0 ? '<span class="flower-photo-more">' + urls.length + '장</span>' : '') +
-      '</button>';
-    }).join('');
-    groups.push('<div class="flower-photo-group"><span class="flower-photo-label">' + esc(sz.name) + '</span><div class="flower-photo-scroll">' + figs + '</div></div>');
-  }
-  if (!groups.length) return '';
-  return '<section class="flower-photo-block" aria-label="이번 주 꽃다발 사진">' +
-    '<h2 class="flower-photo-title">이번 주 꽃다발</h2>' + groups.join('') +
-    '<p class="flower-photo-note">계절과 시장 상황에 따라 꽃 종류와 색상은 달라질 수 있어요.</p></section>';
 }
 function fetchFlowerPhotoDoc(url){
   return fetch(url, { cache: 'no-store' }).then(function(res){
