@@ -322,6 +322,39 @@
   .review-overlay.done .review-done .check{animation:checkPop .5s cubic-bezier(.2,1.5,.4,1) both}
   .review-overlay.done .review-done .check svg path{animation:checkDraw .32s .18s ease-out both}
 
+  /* 주문 완료 뒤 마무리 화면 (확인 → 이어지는 선택지) */
+  .finish-overlay{position:fixed;inset:0;z-index:32;background:#fff;display:none;overflow-y:auto;overscroll-behavior:contain}
+  .finish-overlay.open{display:block;animation:doneIn .3s cubic-bezier(.22,.8,.3,1) both}
+  .finish-in{
+    width:100%;max-width:520px;margin:0 auto;min-height:100%;min-height:100dvh;
+    display:flex;flex-direction:column;justify-content:center;
+    padding:32px 20px calc(28px + env(safe-area-inset-bottom));
+  }
+  .finish-head{text-align:center;margin-bottom:26px}
+  .finish-head .check{margin-bottom:16px}
+  .finish-head h2{font-size:24px;font-weight:800;letter-spacing:-.7px;margin:0 0 8px}
+  .finish-head p{font-size:15px;color:var(--sub);letter-spacing:-.2px;line-height:1.5;margin:0}
+  .finish-choices{display:flex;flex-direction:column;gap:10px}
+  .choice{
+    display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:14px 16px;border:none;border-radius:18px;
+    background:var(--fill);text-align:left;font-family:inherit;cursor:pointer;transition:background .15s,transform .1s;
+  }
+  .choice:active{background:#E8EBEE;transform:scale(.985)}
+  .choice-ico{flex:0 0 auto;width:42px;height:42px;border-radius:14px;background:var(--accent-weak);color:var(--accent);display:grid;place-items:center}
+  .choice-ico svg{width:22px;height:22px;display:block}
+  .choice-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .choice-ttl{font-size:16px;font-weight:700;letter-spacing:-.3px;color:var(--ink)}
+  .choice-sub{font-size:13px;font-weight:500;letter-spacing:-.2px;color:var(--sub)}
+  .choice-chev{flex:0 0 auto;font-size:22px;line-height:1;font-weight:400;color:var(--hint)}
+  .finish-close{margin-top:10px;min-height:44px}
+  .finish-overlay.open .check{animation:checkPop .5s cubic-bezier(.2,1.5,.4,1) both}
+  .finish-overlay.open .check svg path{animation:checkDraw .32s .18s ease-out both}
+  .finish-overlay.open .finish-head, .finish-overlay.open .choice, .finish-overlay.open .finish-close{animation:finishIn .3s cubic-bezier(.22,.8,.3,1) both}
+  .finish-overlay.open .choice:nth-child(1){animation-delay:.05s}
+  .finish-overlay.open .choice:nth-child(2){animation-delay:.1s}
+  .finish-overlay.open .finish-close{animation-delay:.16s}
+  @keyframes finishIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
   /* 3단계(픽업)는 한 화면에 들어오도록 */
   .compact .page-title{font-size:24px;margin:14px 0 14px}
   @media (max-width:350px){
@@ -331,8 +364,8 @@
   }
 
   @media (prefers-reduced-motion: reduce){
-    .stepview,.sheet.open,.sheet-in,.done-overlay.open,.review-overlay.open{animation:none}
-    .done-overlay.open .check,.done-overlay.open .check svg path,.review-overlay.done .review-done .check,.review-overlay.done .review-done .check svg path{animation:none}
+    .stepview,.sheet.open,.sheet-in,.done-overlay.open,.review-overlay.open,.finish-overlay.open{animation:none}
+    .done-overlay.open .check,.done-overlay.open .check svg path,.review-overlay.done .review-done .check,.review-overlay.done .review-done .check svg path,.finish-overlay.open .check,.finish-overlay.open .check svg path,.finish-overlay.open .finish-head,.finish-overlay.open .choice,.finish-overlay.open .finish-close{animation:none}
     .check svg path{stroke-dashoffset:0}
     .qty.bump,.star.pop svg{animation:none}
     .prog i b,.order-toggle .chev,.star{transition:none}
@@ -388,16 +421,36 @@
     <p class="done-sub">주문 내용을 확인한 뒤 연락드릴게요.</p>
     <div class="rcpt" id="doneSummary"></div>
     <button type="button" class="primary big" id="doneClose">확인</button>
-    <button type="button" class="reviewbtn" id="reviewLink">꽃 받으신 뒤 후기 남겨 주세요</button>
-    <button type="button" class="linkbtn" id="doneCopy">주문서 복사</button>
-    <div class="status" id="doneStatus"></div>
+  </div>
+</div>
+
+<div class="finish-overlay" id="finishSheet" role="dialog" aria-modal="true" aria-labelledby="finishTitle">
+  <div class="finish-in">
+    <div class="finish-head">
+      <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h2 id="finishTitle">주문이 접수됐어요</h2>
+      <p>꽃 준비되면 픽업 시간에 맞춰 드릴게요</p>
+    </div>
+    <div class="finish-choices">
+      <button type="button" class="choice" id="finishReview">
+        <span class="choice-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c.4 0 .8.2 1 .6l2.6 5.5 6 .8c.9.1 1.3 1.2.6 1.9l-4.4 4.2 1.1 6c.2.9-.8 1.6-1.6 1.2L12 20.1 6.7 22.8c-.8.4-1.8-.3-1.6-1.2l1.1-6-4.4-4.2c-.7-.7-.3-1.8.6-1.9l6-.8L11 3.2c.2-.4.6-.6 1-.6z" fill="currentColor"/></svg></span>
+        <span class="choice-main"><span class="choice-ttl">후기 남기기</span><span class="choice-sub">꽃 받으신 뒤에 들려주세요</span></span>
+        <span class="choice-chev" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="choice" id="finishNew">
+        <span class="choice-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1.5 1.8 2.3 3.5 2.3 5.3 0 2.2-1 3.5-2.3 4.6-1.3-1.1-2.3-2.4-2.3-4.6C9.7 6.5 10.5 4.8 12 3z" fill="currentColor" stroke="none"/><path d="M12 12.9V21M12 17c1.6-1.4 3.3-1.9 4.9-1.7M12 18.4c-1.5-1.2-3-1.6-4.5-1.5"/></svg></span>
+        <span class="choice-main"><span class="choice-ttl">새로 주문하기</span><span class="choice-sub">처음부터 다시 주문해요</span></span>
+        <span class="choice-chev" aria-hidden="true">›</span>
+      </button>
+    </div>
+    <button type="button" class="linkbtn finish-close" id="finishClose">닫기</button>
   </div>
 </div>
 
 <div class="review-overlay" id="reviewSheet" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
   <div class="review-in" id="reviewFormView">
     <div class="review-top">
-      <button type="button" class="rt-close" id="rvClose" aria-label="후기 화면 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" class="rt-close" id="rvClose" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <span class="rt-title">후기 남기기</span>
     </div>
     <div class="review-body">
@@ -1051,7 +1104,6 @@ function launchConfetti(){
 
 function openDone(){
   $('doneSummary').innerHTML = receiptHTML(true);
-  $('doneStatus').textContent = '';
   var ds = $('doneSheet');
   ds.classList.remove('open');
   void ds.offsetWidth;
@@ -1059,6 +1111,47 @@ function openDone(){
   document.documentElement.classList.add('locked');
   stopConfetti();
   confettiTimer = setTimeout(launchConfetti, 140);
+}
+
+function openFinish(){
+  stopConfetti();
+  $('doneSheet').classList.remove('open');
+  var fs = $('finishSheet');
+  fs.classList.remove('open');
+  void fs.offsetWidth;
+  fs.classList.add('open');
+  document.documentElement.classList.add('locked');
+  fs.scrollTop = 0;
+}
+
+function resetOrder(){
+  stopConfetti();
+  allItems().forEach(function(it){
+    state.qty[it.id] = 0;
+    try { localStorage.removeItem('qty_' + it.id); } catch(e){}
+  });
+  ['date','time','name','phone','card','memo'].forEach(function(k){
+    state[k] = '';
+    try { localStorage.removeItem('f_' + k); } catch(e){}
+  });
+  try {
+    localStorage.removeItem('size');
+    localStorage.removeItem('bag');
+    localStorage.removeItem('time');
+    localStorage.removeItem('last_order_no');
+  } catch(e){}
+  state.step = 0;
+  reviewSubmitted = false;
+  $('reviewSheet').classList.remove('open');
+  $('reviewSheet').classList.remove('done');
+  $('reviewFormView').hidden = false;
+  $('reviewDoneView').hidden = true;
+  $('doneSheet').classList.remove('open');
+  $('finishSheet').classList.remove('open');
+  $('sheet').classList.remove('open');
+  document.documentElement.classList.remove('locked');
+  draw();
+  window.scrollTo(0, 0);
 }
 
 $('sendOrder').addEventListener('click', function(){
@@ -1093,17 +1186,13 @@ $('sendOrder').addEventListener('click', function(){
     });
 });
 $('doneClose').addEventListener('click', function(){
-  stopConfetti();
-  $('doneSheet').classList.remove('open');
-  document.documentElement.classList.remove('locked');
+  openFinish();
 });
-$('doneCopy').addEventListener('click', function(){
-  stopConfetti();
-  $('doneSheet').classList.remove('open');
-  $('sheetSummary').innerHTML = receiptHTML(true);
-  $('sheet').classList.add('open');
-  selectOrderText();
+$('finishReview').addEventListener('click', function(){
+  openReview({ fromOrder: true });
 });
+$('finishNew').addEventListener('click', resetOrder);
+$('finishClose').addEventListener('click', resetOrder);
 
 /* 후기 작성 화면 */
 var review = {
@@ -1239,14 +1328,10 @@ function closeReview(){
   if (!ov || !ov.classList.contains('open')) return;
   ov.classList.remove('open');
   ov.classList.remove('done');
-  if (!$('doneSheet').classList.contains('open') && !$('sheet').classList.contains('open')){
+  if (!$('doneSheet').classList.contains('open') && !$('finishSheet').classList.contains('open') && !$('sheet').classList.contains('open')){
     document.documentElement.classList.remove('locked');
   }
 }
-$('reviewLink').addEventListener('click', function(){
-  if (reviewSubmitted) return;
-  openReview({ fromOrder: true });
-});
 $('rvClose').addEventListener('click', closeReview);
 $('rvDoneClose').addEventListener('click', closeReview);
 $('rvContent').addEventListener('input', function(){
@@ -1286,12 +1371,6 @@ $('rvSubmit').addEventListener('click', function(){
       $('reviewDoneView').hidden = false;
       ov.scrollTop = 0;
       reviewSubmitted = true;
-      var rl = $('reviewLink');
-      if (rl){
-        rl.textContent = '후기 남겨 주셨습니다';
-        rl.classList.add('is-done');
-        rl.setAttribute('aria-disabled', 'true');
-      }
     })
     .catch(function(){
       review.sending = false;
