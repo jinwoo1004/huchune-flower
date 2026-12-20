@@ -319,6 +319,12 @@
   }
   .photo-intro b{font-weight:700;color:var(--accent-deep)}
   .photo-intro + .banner{margin-top:0}
+  .photo-api-note{
+    background:#fff;border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:600;color:var(--sub);
+    letter-spacing:-0.1px;margin:0 0 12px;line-height:1.5;box-shadow:inset 0 0 0 1px var(--line-strong);
+  }
+  .photo-api-note.is-on{background:var(--accent-weak);color:var(--accent-deep);box-shadow:inset 0 0 0 1px var(--accent-line)}
+  .photo-remove:disabled{opacity:.55;cursor:default}
   .photo-groups{display:flex;flex-direction:column;gap:10px}
   .photo-group{background:var(--fill);border-radius:16px;padding:16px}
   .photo-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
@@ -641,12 +647,13 @@
         <p class="page-sub">주문 페이지에 보여 줄 사이즈별 꽃 사진을 관리해요. (MINI · S · M · L · XL)</p>
       </div>
 
-      <div class="photo-intro">
+      <div class="photo-intro" id="photo-intro">
         <b>사진 올리기</b> — 사이즈별 <b>사진 올리기</b>를 눌러 사진을 고르면 이 브라우저에서 자동으로 줄여 미리보기를 보여 줘요.
         <b>피클에게 전달</b>을 누르면 전달 문구가 복사되고 사진이 내려받아져요. 내려받은 사진을 피클과의 채팅에 함께 보내면
         피클이 사이트에 올려 주문 페이지에 반영해요.<br>
         <b>사진 삭제</b> — 지우고 싶은 사진의 <b>삭제 요청</b>을 누른 뒤 아래 문구를 복사해 피클에게 보내면 돼요.
       </div>
+      <div id="photo-api-note" class="photo-api-note" hidden></div>
 
       <div id="photo-error" class="banner banner-error" role="alert" hidden></div>
       <div id="photo-groups" class="photo-groups"></div>

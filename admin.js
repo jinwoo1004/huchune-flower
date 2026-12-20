@@ -31,6 +31,12 @@ const PHOTO_SIZES = [
 const PHOTO_MAX_DIM = 1280;   // 업로드용으로 줄일 때 긴 변 최대 길이(px)
 const PHOTO_QUALITY = 0.82;   // JPEG 품질
 
+/* 사진 바로 올리기·삭제용 Apps Script 웹 앱 주소.
+ * 배포된 Web App URL(https://script.google.com/macros/s/.../exec)을 여기에 넣으면
+ * 사진 관리 탭에서 올리기·삭제가 Google Drive와 주문 페이지에 바로 반영된다.
+ * 비어 있으면 기존처럼 미리보기·피클 전달 방식으로 동작한다. */
+const PHOTO_API_URL = '';
+
 /* ===== 순수 함수 ===== */
 
 /** 입력한 코드를 정규화한다: 대문자, 영문/숫자만 남김(하이픈·공백 무시). */
@@ -624,6 +630,48 @@ function buildPhotoRemoveMessage(marks) {
   return lines.join('\n');
 }
 
+/* ----- 사진 API(Apps Script) 요청 도우미 ----- */
+
+/** PHOTO_API_URL 뒤에 캐시 방지용 ts를 붙인다. 주소가 비어 있으면 '' */
+function photoApiUrlWithTs(url, ts) {
+  const base = String(url == null ? '' : url).trim();
+  if (!base) return '';
+  return base + (base.indexOf('?') === -1 ? '?' : '&') + 'ts=' + (ts == null ? Date.now() : ts);
+}
+
+function buildPhotoPingPayload(code) {
+  return { action: 'ping', code: String(code == null ? '' : code) };
+}
+
+function buildPhotoUploadPayload(code, size, filename, base64, mimeType) {
+  return {
+    action: 'upload',
+    code: String(code == null ? '' : code),
+    size: String(size == null ? '' : size),
+    filename: String(filename == null ? '' : filename),
+    mimeType: mimeType || 'image/jpeg',
+    base64: String(base64 == null ? '' : base64),
+  };
+}
+
+function buildPhotoDeletePayload(code, id, url) {
+  const p = { action: 'delete', code: String(code == null ? '' : code) };
+  if (id) p.id = String(id);
+  if (url) p.url = String(url);
+  return p;
+}
+
+/** 사진 항목 배열을 url → 항목 map으로 */
+function indexPhotoItems(items) {
+  const map = {};
+  const list = Array.isArray(items) ? items : [];
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (it && typeof it.url === 'string' && it.url) map[it.url] = it;
+  }
+  return map;
+}
+
 const AdminCore = {
   PBKDF2_ITERATIONS: PBKDF2_ITERATIONS,
   SALT_LABEL: SALT_LABEL,
@@ -674,6 +722,12 @@ const AdminCore = {
   PHOTO_SIZES: PHOTO_SIZES,
   PHOTO_MAX_DIM: PHOTO_MAX_DIM,
   PHOTO_QUALITY: PHOTO_QUALITY,
+  PHOTO_API_URL: PHOTO_API_URL,
+  photoApiUrlWithTs: photoApiUrlWithTs,
+  buildPhotoPingPayload: buildPhotoPingPayload,
+  buildPhotoUploadPayload: buildPhotoUploadPayload,
+  buildPhotoDeletePayload: buildPhotoDeletePayload,
+  indexPhotoItems: indexPhotoItems,
   emptyPhotoLists: emptyPhotoLists,
   normalizePhotoLists: normalizePhotoLists,
   photoFileName: photoFileName,
@@ -693,6 +747,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     const app = {
       codeHash: null,
+      code: null,        // 로그인 때 입력한 관리자 코드(정규화). 메모리에만 두고 localStorage에 저장하지 않는다.
       snapshot: null,
       expandedKey: null,
       tab: 'summary',
@@ -763,6 +818,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const snapshot = await openWithHash(codeHash);
         try { localStorage.setItem(STORAGE_KEY, codeHash); } catch (e) { /* 저장 못 해도 이번 세션은 열림 */ }
         app.codeHash = codeHash;
+        app.code = canonical;   // 사진 바로 올리기·삭제 인증에만 쓰고 메모리에만 둔다
         app.snapshot = snapshot;
         app.expandedKey = null;
         input.value = '';
@@ -802,6 +858,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function handleLeave() {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
       app.codeHash = null;
+      app.code = null;
       app.snapshot = null;
       app.expandedKey = null;
       app.ui = { query: '', status: '전체', showTests: false, range: '14' };
@@ -1234,13 +1291,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     /* ---------- 사진 관리 ---------- */
     const photo = {
       lists: null,          // { mini: [url...], s: [], ... }
+      items: [],            // Apps Script가 돌려준 사진 항목 [{id,size,fileId,url,filename,uploadedAt}]
+      source: '',           // 'api' | 'json'
+      updatedAt: '',
       loaded: false,
       loading: false,
       error: null,
+      busy: '',             // 업로드 진행 중 안내 문구
+      deleting: '',         // 삭제 진행 중인 사진 url
       pending: { mini: [], s: [], m: [], l: [], xl: [] },
       removals: new Set(),
       nextId: 1,
     };
+
+    function photoApiEnabled() { return !!PHOTO_API_URL; }
+    function photoApiReady() { return photoApiEnabled() && !!app.code; }
 
     let toastTimer = null;
     function showToast(message) {
@@ -1279,24 +1344,172 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         photo.pending[id] = [];
       }
       photo.lists = null; photo.loaded = false; photo.loading = false; photo.error = null;
+      photo.items = []; photo.source = ''; photo.updatedAt = ''; photo.busy = ''; photo.deleting = '';
       photo.removals.clear();
+    }
+
+    async function fetchPhotoDoc(url) {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
     }
 
     async function loadPhotos() {
       photo.loading = true; photo.error = null;
       renderPhotos();
+      let apiDoc = null;
+      let apiFailed = false;
+      if (photoApiEnabled()) {
+        try {
+          const doc = await fetchPhotoDoc(photoApiUrlWithTs(PHOTO_API_URL));
+          if (doc && typeof doc === 'object' && (doc.sizes || Array.isArray(doc.items))) apiDoc = doc;
+          else apiFailed = true;
+        } catch (err) { apiFailed = true; }
+      }
       try {
-        const res = await fetch('photos.json?ts=' + Date.now(), { cache: 'no-store' });
-        if (res.status === 404) photo.lists = emptyPhotoLists();
-        else if (!res.ok) throw new Error('HTTP ' + res.status);
-        else photo.lists = normalizePhotoLists(await res.json());
-        photo.loaded = true;
+        if (apiDoc) {
+          photo.lists = normalizePhotoLists(apiDoc);
+          photo.items = Array.isArray(apiDoc.items) ? apiDoc.items : [];
+          photo.source = 'api';
+          photo.updatedAt = typeof apiDoc.updatedAt === 'string' ? apiDoc.updatedAt : '';
+          photo.loaded = true;
+          if (apiDoc.error) photo.error = 'Apps Script 오류: ' + apiDoc.error;
+        } else {
+          const res = await fetch('photos.json?ts=' + Date.now(), { cache: 'no-store' });
+          if (res.status === 404) photo.lists = emptyPhotoLists();
+          else if (!res.ok) throw new Error('HTTP ' + res.status);
+          else photo.lists = normalizePhotoLists(await res.json());
+          photo.items = [];
+          photo.source = 'json';
+          photo.updatedAt = '';
+          photo.loaded = true;
+          if (apiFailed) photo.error = 'Apps Script에 연결하지 못해 지난 사진 목록(photos.json)을 보여 주고 있어요.';
+        }
       } catch (err) {
         photo.lists = photo.lists || emptyPhotoLists();
-        photo.error = '사진 목록(photos.json)을 불러오지 못했어요. 잠시 후 ‘새로고침’을 눌러 주세요.';
+        photo.error = photoApiEnabled()
+          ? '사진 목록을 불러오지 못했어요. 잠시 후 ‘새로고침’을 눌러 주세요.'
+          : '사진 목록(photos.json)을 불러오지 못했어요. 잠시 후 ‘새로고침’을 눌러 주세요.';
       } finally {
         photo.loading = false;
         renderPhotos();
+      }
+    }
+
+    function blobToBase64(blob) {
+      return new Promise(function (resolve, reject) {
+        try {
+          const reader = new FileReader();
+          reader.onload = function () {
+            const s = String(reader.result || '');
+            const i = s.indexOf(',');
+            resolve(i >= 0 ? s.slice(i + 1) : s);
+          };
+          reader.onerror = function () { reject(new Error('사진 파일을 읽지 못했어요.')); };
+          reader.readAsDataURL(blob);
+        } catch (e) { reject(e); }
+      });
+    }
+
+    /* 브라우저는 CORS preflight를 피하려고 text/plain으로 JSON 문자열을 보낸다. */
+    async function photoApiPost(payload) {
+      let res;
+      try {
+        res = await fetch(PHOTO_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+          redirect: 'follow',
+        });
+      } catch (e) {
+        throw new Error('인터넷 연결을 확인하고 다시 시도해 주세요.');
+      }
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!data) {
+        if (!res.ok) throw new Error('Apps Script에 연결하지 못했어요. (' + res.status + ')');
+        throw new Error('Apps Script 응답을 읽지 못했어요. 배포 주소를 확인해 주세요.');
+      }
+      if (data.ok !== true) throw new Error(data.error || '요청을 처리하지 못했어요.');
+      return data;
+    }
+
+    function dropPending(sizeId, itemId) {
+      const it = findPending(sizeId, itemId);
+      if (!it) return;
+      try { URL.revokeObjectURL(it.blobUrl); } catch (e) { /* ignore */ }
+      photo.pending[sizeId] = photo.pending[sizeId].filter(function (x) { return x.id !== itemId; });
+    }
+
+    async function uploadPending(sizeId) {
+      if (!photoApiEnabled() || photo.busy) return;
+      if (!app.code) { showToast('코드로 다시 로그인하면 바로 올리거나 지울 수 있어요.'); return; }
+      const pend = (photo.pending[sizeId] || []).slice();
+      if (!pend.length) return;
+      photo.error = null;
+      const failed = [];
+      let done = 0;
+      for (let i = 0; i < pend.length; i++) {
+        const it = pend[i];
+        photo.busy = '올리는 중… (' + (i + 1) + '/' + pend.length + ')';
+        renderPhotos();
+        try {
+          const base64 = await blobToBase64(it.blob);
+          const data = await photoApiPost(buildPhotoUploadPayload(app.code, sizeId, it.downloadName, base64, 'image/jpeg'));
+          done += 1;
+          dropPending(sizeId, it.id);
+          if (data && data.item) {
+            photo.items = photo.items || [];
+            photo.items.push(data.item);
+            if (photo.lists && photo.lists[sizeId]) photo.lists[sizeId].push(data.item.url);
+          }
+        } catch (err) {
+          failed.push({ name: it.fileName, message: (err && err.message) || '올리지 못했어요.' });
+        }
+      }
+      photo.busy = '';
+      if (failed.length) {
+        photo.error = '사진을 올리지 못했어요: ' + failed[0].name + ' — ' + failed[0].message;
+      }
+      if (done > 0) {
+        await loadPhotos();
+        showToast(failed.length
+          ? done + '장은 올라갔어요. ' + failed.length + '장은 다시 시도해 주세요.'
+          : '사진이 올라갔어요. 주문 페이지에 바로 반영돼요.');
+      } else {
+        renderPhotos();
+        showToast('사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.');
+      }
+    }
+
+    async function deletePhotoNow(sizeId, url) {
+      if (!photoApiEnabled() || photo.busy || photo.deleting) return;
+      if (!app.code) { showToast('코드로 다시 로그인하면 바로 올리거나 지울 수 있어요.'); return; }
+      if (!window.confirm('이 사진을 주문 페이지에서 지울까요?')) return;
+      const meta = indexPhotoItems(photo.items)[url] || null;
+      photo.deleting = url;
+      photo.error = null;
+      renderPhotos();
+      try {
+        const data = await photoApiPost(buildPhotoDeletePayload(app.code, meta && meta.id, url));
+        photo.items = (photo.items || []).filter(function (x) {
+          if (!x) return false;
+          if (x.url === url) return false;
+          if (data && data.deleted && x.id === data.deleted) return false;
+          return true;
+        });
+        if (photo.lists && photo.lists[sizeId]) {
+          photo.lists[sizeId] = photo.lists[sizeId].filter(function (u) { return u !== url; });
+        }
+        photo.deleting = '';
+        renderPhotos();
+        showToast('사진을 지웠어요. 주문 페이지에 바로 반영돼요.');
+        await loadPhotos();
+      } catch (err) {
+        photo.deleting = '';
+        photo.error = (err && err.message) || '사진을 지우지 못했어요.';
+        renderPhotos();
+        showToast('사진을 지우지 못했어요.');
       }
     }
 
@@ -1365,7 +1578,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (failed.length) {
         showToast('‘' + failed[0] + '’' + (failed.length > 1 ? ' 외 ' + (failed.length - 1) + '장' : '') + '은 읽지 못했어요. JPG·PNG 사진으로 다시 시도해 주세요.');
       } else if (added > 0) {
-        showToast(added + '장을 줄여서 준비했어요. ‘피클에게 전달’을 눌러 주세요.');
+        showToast(photoApiEnabled()
+          ? added + '장을 줄여서 준비했어요. ‘바로 올리기’를 눌러 주세요.'
+          : added + '장을 줄여서 준비했어요. ‘피클에게 전달’을 눌러 주세요.');
       }
     }
 
@@ -1410,16 +1625,45 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       bar.hidden = false;
     }
 
+    let photoIntroLegacy = null;
+    const PHOTO_INTRO_API_HTML =
+      '<b>사진 올리기</b> — 사이즈별 <b>사진 올리기</b>로 사진을 고르면 브라우저에서 자동으로 줄여 미리보기를 보여 줘요. '
+      + '<b>바로 올리기</b>를 누르면 Google Drive에 올라가고 주문 페이지에 바로 반영돼요.<br>'
+      + '<b>사진 삭제</b> — 지우고 싶은 사진의 <b>삭제</b>를 누르면 확인 한 번 후 주문 페이지에서 바로 빠져요.';
+
+    function renderPhotoNotice() {
+      const noteEl = $('photo-api-note');
+      if (noteEl) {
+        noteEl.hidden = false;
+        noteEl.classList.toggle('is-on', photoApiEnabled());
+        if (photoApiEnabled()) {
+          noteEl.textContent = app.code
+            ? 'Google Drive 연동 중 — 올리거나 지운 사진이 주문 페이지에 바로 반영돼요.'
+            : 'Google Drive 연동 중 — 사진을 올리거나 지우려면 코드로 다시 로그인해 주세요.';
+        } else {
+          noteEl.textContent = 'Apps Script 연결 URL을 넣으면 바로 업로드·삭제돼요.';
+        }
+      }
+      const introEl = $('photo-intro');
+      if (introEl) {
+        if (photoIntroLegacy === null) photoIntroLegacy = introEl.innerHTML;
+        introEl.innerHTML = photoApiEnabled() ? PHOTO_INTRO_API_HTML : photoIntroLegacy;
+      }
+    }
+
     function renderPhotos() {
       const groupsEl = $('photo-groups');
       if (!groupsEl) return;
       const errEl = $('photo-error');
       if (photo.error) { errEl.textContent = photo.error; errEl.hidden = false; } else { errEl.hidden = true; }
+      renderPhotoNotice();
       if (photo.loading && !photo.loaded) {
         groupsEl.innerHTML = '<div class="photo-empty">사진 목록을 불러오는 중…</div>';
         renderPhotoBar();
         return;
       }
+      const apiOn = photoApiEnabled();
+      const itemIndex = indexPhotoItems(photo.items);
       const lists = photo.lists || emptyPhotoLists();
       groupsEl.innerHTML = PHOTO_SIZES.map(function (sz) {
         const urls = lists[sz.id] || [];
@@ -1427,10 +1671,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const photosHtml = urls.length
           ? '<div class="photo-grid">' + urls.map(function (url, i) {
               const marked = photo.removals.has(url);
+              const meta = itemIndex[url] || null;
+              const displayName = (meta && meta.filename) ? meta.filename : photoFileName(url);
+              const delBtn = apiOn
+                ? '<button type="button" class="photo-remove" data-action="api-delete" data-url="' + escapeHtml(url) + '" data-size="' + sz.id + '"'
+                  + (photo.busy || photo.deleting ? ' disabled' : '') + '>'
+                  + (photo.deleting === url ? '지우는 중…' : '삭제') + '</button>'
+                : '<button type="button" class="photo-remove' + (marked ? ' is-marked' : '') + '" data-action="toggle-remove" data-url="' + escapeHtml(url) + '" data-size="' + sz.id + '">' + (marked ? '삭제 요청됨' : '삭제 요청') + '</button>';
               return '<figure class="photo-item">'
                 + '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(sz.label + ' 사진 ' + (i + 1)) + '" loading="lazy">'
-                + '<figcaption><span class="photo-name" title="' + escapeHtml(url) + '">' + escapeHtml(photoFileName(url)) + '</span>'
-                + '<button type="button" class="photo-remove' + (marked ? ' is-marked' : '') + '" data-action="toggle-remove" data-url="' + escapeHtml(url) + '" data-size="' + sz.id + '">' + (marked ? '삭제 요청됨' : '삭제 요청') + '</button></figcaption>'
+                + '<figcaption><span class="photo-name" title="' + escapeHtml(url) + '">' + escapeHtml(displayName) + '</span>'
+                + delBtn + '</figcaption>'
                 + '</figure>';
             }).join('') + '</div>'
           : '<div class="photo-empty">아직 등록된 사진이 없어요 · 사진을 올리면 주문 페이지에 바로 보입니다</div>';
@@ -1445,13 +1696,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                 + escapeHtml(it.width + '×' + it.height + ' · ' + formatBytes(it.bytes) + ' (원본 ' + formatBytes(it.origBytes) + ')') + '</div>'
                 + '<div class="pending-actions">'
                 + '<button type="button" data-action="download-pending" data-size="' + sz.id + '" data-id="' + it.id + '">내려받기</button>'
-                + '<button type="button" class="danger" data-action="drop-pending" data-size="' + sz.id + '" data-id="' + it.id + '">빼기</button>'
+                + '<button type="button" class="danger" data-action="drop-pending" data-size="' + sz.id + '" data-id="' + it.id + '"'
+                + (photo.busy ? ' disabled' : '') + '>빼기</button>'
                 + '</div></div>';
             }).join('') + '</div>'
           + '<div class="pending-deliver">'
-          + '<button type="button" class="btn btn-primary" data-action="deliver" data-size="' + sz.id + '">피클에게 전달</button>'
-          + '<button type="button" class="btn btn-ghost" data-action="download-all" data-size="' + sz.id + '">전체 내려받기</button>'
-          + '<span class="hint">전달 문구가 복사되고 사진이 내려받아져요</span>'
+          + (apiOn
+            ? '<button type="button" class="btn btn-primary" data-action="upload" data-size="' + sz.id + '"'
+              + (photo.busy ? ' disabled' : '') + '>바로 올리기</button>'
+              + '<span class="hint">' + escapeHtml(photo.busy || '올리면 주문 페이지에 바로 반영돼요') + '</span>'
+            : '<button type="button" class="btn btn-primary" data-action="deliver" data-size="' + sz.id + '">피클에게 전달</button>'
+              + '<button type="button" class="btn btn-ghost" data-action="download-all" data-size="' + sz.id + '">전체 내려받기</button>'
+              + '<span class="hint">전달 문구가 복사되고 사진이 내려받아져요</span>')
           + '</div></div>'
         ) : '';
 
@@ -1607,6 +1863,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           downloadPendingAll(sizeId);
         } else if (action === 'deliver') {
           deliverPending(sizeId);
+        } else if (action === 'upload') {
+          uploadPending(sizeId);
+        } else if (action === 'api-delete') {
+          deletePhotoNow(sizeId, btn.getAttribute('data-url'));
         }
       });
 
