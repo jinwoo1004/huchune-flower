@@ -258,8 +258,8 @@
 
   /* 주문 목록 (그리드 테이블) */
   .orders-head,.order-row{
-    display:grid;align-items:center;gap:10px;
-    grid-template-columns:112px 136px 64px minmax(140px,1.5fr) 78px 96px 116px 84px 16px;
+    display:grid;align-items:center;gap:8px;
+    grid-template-columns:98px 126px 58px minmax(70px,1.4fr) 66px 86px 106px 82px 46px 14px;
     padding:0 16px;
   }
   .orders-head{
@@ -289,7 +289,14 @@
   .pill-new{background:var(--accent-weak);color:var(--accent-deep)}
   .pill-making{background:var(--warn-bg);color:var(--warn-ink)}
   .pill-done{background:var(--fill);color:var(--sub)}
+  .pill-cancel{background:var(--err-bg);color:var(--err-ink)}
   .pill-other{background:var(--fill);color:var(--sub)}
+  .c-edit{display:flex;justify-content:center}
+  .order-edit-btn{
+    border:none;background:var(--accent-weak);color:var(--accent-deep);font-size:12.5px;font-weight:700;
+    border-radius:9px;height:30px;padding:0 10px;cursor:pointer;white-space:nowrap;letter-spacing:-.1px;
+  }
+  .order-edit-btn:hover{background:var(--accent-line)}
 
   .order-detail{padding:2px 16px 16px;background:var(--accent-weak)}
   .detail-grid{
@@ -375,6 +382,81 @@
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+  /* ===== 주문 수정·삭제 바텀시트 ===== */
+  .btn-danger{background:var(--err-ink);color:#fff}
+  .btn-danger:hover:not(:disabled){background:#A8232E}
+  .btn-soft-danger{background:var(--err-bg);color:var(--err-ink);box-shadow:inset 0 0 0 1px var(--err-line)}
+  .btn-soft-danger:hover:not(:disabled){background:#FFE3E5}
+  .sheet-backdrop{position:fixed;inset:0;background:rgba(25,31,40,.45);z-index:40}
+  .bottom-sheet{
+    position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:50;
+    width:min(100%,560px);max-height:90vh;max-height:90dvh;overflow-y:auto;
+    background:#fff;border-radius:24px 24px 0 0;
+    padding:10px 20px calc(20px + env(safe-area-inset-bottom));
+    box-shadow:0 -18px 50px -20px rgba(25,31,40,.4);
+    animation:sheetIn .24s cubic-bezier(.22,.8,.3,1) both;
+  }
+  @keyframes sheetIn{from{transform:translate(-50%,28px);opacity:.6}to{transform:translate(-50%,0);opacity:1}}
+  .sheet-handle{width:40px;height:4px;border-radius:99px;background:var(--line-strong);margin:0 auto 10px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .sheet-head h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.5px}
+  .sheet-close{border:none;background:var(--fill);color:var(--sub);border-radius:10px;height:34px;padding:0 12px;font-size:13px;font-weight:700;cursor:pointer}
+  .sheet-close:hover{background:var(--line-strong)}
+  .oe-order-no{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--fill);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+  .oe-order-no b{font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
+  .oe-label{display:block;font-size:12.5px;font-weight:700;color:var(--sub);margin-bottom:5px;letter-spacing:-.1px}
+  .oe-field{display:block;margin-bottom:12px}
+  .oe-field input,.oe-field select{
+    width:100%;height:46px;border:1.5px solid transparent;border-radius:12px;background:var(--fill);
+    padding:0 12px;font-size:15px;font-weight:600;letter-spacing:-.2px;outline:none;
+  }
+  .oe-field select{cursor:pointer}
+  .oe-field input:focus,.oe-field select:focus{border-color:var(--accent);background:#fff}
+  .oe-field input::placeholder{color:var(--hint);font-weight:500}
+  .oe-row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .oe-items{background:var(--fill);border-radius:16px;padding:12px 12px 4px;margin-bottom:12px}
+  .oe-items > .oe-label{padding:0 2px 2px}
+  .oe-qty-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #fff}
+  .oe-qty-row:last-child{border-bottom:none}
+  .oe-qty-name{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .oe-qty-name b{font-size:14.5px;font-weight:700;letter-spacing:-.2px}
+  .oe-qty-name span{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:-.1px}
+  .oe-stepper{display:inline-flex;align-items:center;gap:2px;background:#fff;border-radius:12px;padding:3px;flex:0 0 auto}
+  .oe-stepper button{
+    width:34px;height:34px;border:none;border-radius:9px;background:var(--fill);color:var(--accent-deep);
+    font-size:18px;font-weight:700;line-height:1;cursor:pointer;
+  }
+  .oe-stepper button:hover:not(:disabled){background:var(--accent-weak)}
+  .oe-stepper button:disabled{opacity:.38;cursor:default}
+  .oe-stepper span{min-width:30px;text-align:center;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+  .oe-total{display:flex;align-items:baseline;justify-content:space-between;padding:12px 2px 4px;border-top:1px solid var(--line-strong);margin:2px 0 2px}
+  .oe-total span{font-size:14px;font-weight:700;color:var(--sub)}
+  .oe-total b{font-size:24px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .oe-note{font-size:12px;color:var(--hint);line-height:1.5;margin:0 2px 12px}
+  .oe-error{
+    background:var(--err-bg);color:var(--err-ink);box-shadow:inset 0 0 0 1px var(--err-line);
+    border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;margin-bottom:10px;line-height:1.45;
+  }
+  .oe-actions{display:flex;flex-direction:column;gap:8px}
+  .oe-actions .btn{height:52px;font-size:16px;width:100%}
+  .oe-confirm{background:var(--err-bg);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:inset 0 0 0 1px var(--err-line)}
+  .oe-confirm p{margin:0 0 10px;font-size:13.5px;font-weight:600;color:var(--err-ink);line-height:1.5}
+  .oe-confirm-btns{display:flex;gap:8px}
+  .oe-confirm-btns .btn{flex:1;height:44px;font-size:14.5px;padding:0 10px}
+  .oe-request{background:var(--accent-weak);border-radius:14px;padding:14px;margin-bottom:10px}
+  .oe-request p{margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--accent-deep);line-height:1.55;letter-spacing:-.2px}
+  .oe-request textarea{
+    width:100%;min-height:150px;border:none;border-radius:12px;padding:10px 12px;
+    font:inherit;font-size:13px;font-weight:500;line-height:1.55;background:#fff;resize:vertical;outline:none;color:var(--ink);
+  }
+  .oe-request-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .oe-request-actions .btn{height:44px;font-size:14.5px;flex:1;padding:0 10px}
+  @media (max-width: 480px){
+    .bottom-sheet{padding-left:16px;padding-right:16px}
+    .oe-row2{grid-template-columns:1fr}
+    .oe-total b{font-size:22px}
+  }
+
   /* ===== 반응형 ===== */
   @media (max-width: 860px){
     .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -401,6 +483,9 @@
     .c-amount{grid-column:1 / -1;order:8;flex-direction:row;justify-content:space-between;align-items:baseline;
       border-top:1px dashed var(--line-strong);padding-top:8px;margin-top:2px}
     .c-amount b{font-size:16px;color:var(--accent-deep)}
+    .c-edit{grid-column:1 / -1;order:9;display:flex;justify-content:stretch}
+    .c-edit::before{display:none}
+    .order-edit-btn{width:100%;height:38px;font-size:13.5px;border-radius:10px}
     .order-detail{padding:0 10px 10px}
     .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:12px}
     .detail-grid .wide{grid-column:1 / -1}
@@ -618,6 +703,7 @@
             <span role="columnheader">연락처</span>
             <span role="columnheader">픽업 일시</span>
             <span role="columnheader" style="text-align:right">합계</span>
+            <span role="columnheader" style="text-align:center">수정</span>
             <span></span>
           </div>
           <div id="orders-body" class="orders-body"></div>
@@ -634,7 +720,8 @@
       </section>
 
       <p class="foot">
-        읽기 전용 대시보드 · 주문 데이터는 운영관리 스프레드시트의 ‘주문내역’ 탭을 주기적으로 읽어 암호화해 둔 것입니다.<br>
+        각 주문의 <b>수정</b>을 누르면 상태·픽업 일시·받는분·수량을 바꾸거나 주문을 삭제할 수 있어요.<br>
+        구글 시트 연동 주소가 연결되면 바로 반영되고, 연결 전에는 피클에게 보낼 요청 문구를 만들어 드려요.
         연락처는 뒤 4자리만 보관하고, 하루가 지난 주문은 받는분 이름과 메시지를 가려 둡니다.
       </p>
     </div>
@@ -667,6 +754,16 @@
       </div>
     </div>
   </main>
+</section>
+
+<div id="order-edit-backdrop" class="sheet-backdrop" hidden></div>
+<section id="order-edit-sheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="order-edit-title" hidden>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="order-edit-title">주문 수정</h2>
+    <button type="button" id="order-edit-close" class="sheet-close" data-oe-action="close">닫기</button>
+  </div>
+  <div id="order-edit-body"></div>
 </section>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -37,6 +37,29 @@ const PHOTO_QUALITY = 0.82;   // JPEG 품질
  * 비어 있으면 기존처럼 미리보기·피클 전달 방식으로 동작한다. */
 const PHOTO_API_URL = '';
 
+/* 주문 수정·삭제 — 시트 ‘주문내역’·‘원가표’와 같은 단가·원가 기준
+ *  MINI 7,000/3,700 · S 10,000/6,400 · M 15,000/9,500 · L 22,000/12,900 · XL 29,000/17,500
+ *  꽃가방 3,000/1,500 · 꽃바구니 3,000/0 (원가표에 꽃바구니 행이 없어 원가는 0, 새 주문 자동저장 규칙과 동일) */
+const ORDER_ITEMS = [
+  { id: 'mini',   label: 'MINI',    price: 7000,  cost: 3700 },
+  { id: 's',      label: 'S SIZE',  price: 10000, cost: 6400 },
+  { id: 'm',      label: 'M SIZE',  price: 15000, cost: 9500 },
+  { id: 'l',      label: 'L SIZE',  price: 22000, cost: 12900 },
+  { id: 'xl',     label: 'XL SIZE', price: 29000, cost: 17500 },
+  { id: 'bag',    label: '꽃가방',  price: 3000,  cost: 1500 },
+  { id: 'basket', label: '꽃바구니', price: 3000, cost: 0 },
+];
+const ORDER_SIZE_IDS = ['mini', 's', 'm', 'l', 'xl'];
+const ORDER_STATUS_VALUES = ['접수', '제작중', '픽업완료', '취소'];
+const ORDER_STATUS_ALIASES = { '대기': '접수', '완료': '픽업완료' };
+const ORDER_STATUS_LABELS = {
+  '접수': '접수 (대기)',
+  '제작중': '제작중',
+  '픽업완료': '픽업완료 (완료)',
+  '취소': '취소',
+};
+const ORDER_QTY_MAX = 999;
+
 /* ===== 순수 함수 ===== */
 
 /** 입력한 코드를 정규화한다: 대문자, 영문/숫자만 남김(하이픈·공백 무시). */
@@ -547,7 +570,7 @@ function buildStatusList(rows) {
     if (s) present.add(s);
   }
   const ordered = [];
-  const preset = ['접수', '제작중', '픽업완료'];
+  const preset = ['접수', '제작중', '픽업완료', '취소'];
   for (let i = 0; i < preset.length; i++) {
     if (present.has(preset[i])) { ordered.push(preset[i]); present.delete(preset[i]); }
   }
@@ -573,7 +596,315 @@ function statusClassOf(status) {
   if (s === '접수') return 'pill-new';
   if (s === '제작중') return 'pill-making';
   if (s === '픽업완료') return 'pill-done';
+  if (s === '취소') return 'pill-cancel';
   return 'pill-other';
+}
+
+/* ----- 주문 수정·삭제 도우미 ----- */
+
+function emptyOrderQty() {
+  return { mini: 0, s: 0, m: 0, l: 0, xl: 0, bag: 0, basket: 0 };
+}
+
+/** 0 이상 정수로 제한(문자열 숫자도 허용, 음수·NaN은 0) */
+function sanitizeOrderQty(value) {
+  const n = Math.floor(Number(value));
+  if (!isFinite(n) || n < 0) return 0;
+  return Math.min(ORDER_QTY_MAX, n);
+}
+
+/** 상태 정리: 대기→접수, 완료→픽업완료 별칭도 받아 준다 */
+function normalizeOrderStatus(status) {
+  const s = String(status == null ? '' : status).trim();
+  if (!s) return '';
+  if (ORDER_STATUS_ALIASES[s]) return ORDER_STATUS_ALIASES[s];
+  return s;
+}
+
+/** 수정 시트의 상태 선택지 (현재 행의 값이 목록에 없으면 맨 앞에 추가) */
+function buildStatusEditOptions(currentStatus) {
+  const cur = String(currentStatus == null ? '' : currentStatus).trim();
+  const out = ORDER_STATUS_VALUES.map(function (v) { return { value: v, label: ORDER_STATUS_LABELS[v] || v }; });
+  if (cur && ORDER_STATUS_VALUES.indexOf(cur) === -1) out.unshift({ value: cur, label: cur });
+  return out;
+}
+
+/** "MINI x2, M SIZE x1, 꽃가방 x1, 꽃바구니 x2" 같은 문자열에서 수량을 읽는다. */
+function parseOrderQuantities(text) {
+  const out = emptyOrderQty();
+  const t = String(text == null ? '' : text);
+  if (!t) return out;
+  SIZE_TOKEN_RE.lastIndex = 0;
+  let mt;
+  while ((mt = SIZE_TOKEN_RE.exec(t)) !== null) {
+    const key = mt[1].toUpperCase();
+    const qty = mt[2] ? Math.max(0, parseInt(mt[2], 10) || 0) : 1;
+    const id = key === 'MINI' ? 'mini' : key.toLowerCase();
+    out[id] += qty;
+  }
+  const bagRe = /꽃가방(?:\s*[x×*]\s*(\d+))?/g;
+  while ((mt = bagRe.exec(t)) !== null) out.bag += mt[1] ? Math.max(0, parseInt(mt[1], 10) || 0) : 1;
+  const basketRe = /꽃바구니(?:\s*[x×*]\s*(\d+))?/g;
+  while ((mt = basketRe.exec(t)) !== null) out.basket += mt[1] ? Math.max(0, parseInt(mt[1], 10) || 0) : 1;
+  return out;
+}
+
+/** 꽃가방 열("추가함(1개, 3,000원)" / "추가 안 함")에서 수량을 읽는다 */
+function parseBagQuantity(flowerBagText) {
+  const t = String(flowerBagText == null ? '' : flowerBagText);
+  if (!t || /추가\s*안\s*함/.test(t)) return 0;
+  if (!/추가/.test(t)) return 0;
+  const m = /(\d+)\s*개/.exec(t);
+  return m ? Math.max(0, parseInt(m[1], 10) || 0) : 1;
+}
+
+/** 스냅샷 행에서 편집용 수량 초기값을 만든다 */
+function quantitiesFromRow(row) {
+  const r = row || {};
+  const q = parseOrderQuantities(r.items || r.size || '');
+  if (!q.bag) q.bag = parseBagQuantity(r.flowerBag);
+  return q;
+}
+
+function buildOrderItemsText(qty) {
+  const q = qty || {};
+  const parts = [];
+  for (let i = 0; i < ORDER_ITEMS.length; i++) {
+    const it = ORDER_ITEMS[i];
+    const n = sanitizeOrderQty(q[it.id]);
+    if (n > 0) parts.push(it.label + ' x' + n);
+  }
+  return parts.join(', ');
+}
+
+/** D열(사이즈): 사이즈만. 사이즈가 없으면 꽃가방·꽃바구니를 적는다 (D열은 비워 두지 않는다). */
+function buildOrderSizeText(qty) {
+  const q = qty || {};
+  const parts = [];
+  for (let i = 0; i < ORDER_ITEMS.length; i++) {
+    const it = ORDER_ITEMS[i];
+    if (ORDER_SIZE_IDS.indexOf(it.id) === -1) continue;
+    const n = sanitizeOrderQty(q[it.id]);
+    if (n > 0) parts.push(it.label + ' x' + n);
+  }
+  if (parts.length) return parts.join(', ');
+  for (let j = 0; j < ORDER_ITEMS.length; j++) {
+    const it2 = ORDER_ITEMS[j];
+    if (ORDER_SIZE_IDS.indexOf(it2.id) !== -1) continue;
+    const n2 = sanitizeOrderQty(q[it2.id]);
+    if (n2 > 0) parts.push(it2.label + ' x' + n2);
+  }
+  return parts.join(', ');
+}
+
+/** E열(꽃가방): "추가함(N개, 3,000원)" / "추가 안 함" */
+function buildFlowerBagText(bagQty) {
+  const n = sanitizeOrderQty(bagQty);
+  if (n <= 0) return '추가 안 함';
+  return '추가함(' + n + '개, ' + formatWon(n * 3000) + ')';
+}
+
+/** 수량으로 주문 항목·총 수량·합계·예상 원가·마진을 계산한다 (시트와 같은 기준) */
+function computeOrderTotals(qty) {
+  const q = emptyOrderQty();
+  for (let i = 0; i < ORDER_ITEMS.length; i++) {
+    const it = ORDER_ITEMS[i];
+    q[it.id] = sanitizeOrderQty(qty && qty[it.id]);
+  }
+  let amount = 0, cost = 0, totalQty = 0;
+  for (let j = 0; j < ORDER_ITEMS.length; j++) {
+    const d = ORDER_ITEMS[j];
+    amount += d.price * q[d.id];
+    cost += d.cost * q[d.id];
+    totalQty += q[d.id];
+  }
+  return {
+    qty: q,
+    totalQty: totalQty,
+    amount: amount,
+    cost: cost,
+    margin: amount - cost,
+    itemsText: buildOrderItemsText(q),
+    sizeText: buildOrderSizeText(q),
+    flowerBagText: buildFlowerBagText(q.bag),
+  };
+}
+
+/** "15:00" / "9:30" / "오후 3:00" → "HH:MM" (input type=time 값). 못 읽으면 '' */
+function normalizeTimeForInput(text) {
+  const raw = String(text == null ? '' : text).trim();
+  if (!raw) return '';
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(raw);
+  if (m) {
+    const hh = +m[1], mm = +m[2];
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return '';
+    return pad2(hh) + ':' + pad2(mm);
+  }
+  const ampm = /^(오전|오후)\s*(\d{1,2}):(\d{2})$/.exec(raw);
+  if (ampm) {
+    let hh = +ampm[2];
+    if (ampm[1] === '오후' && hh < 12) hh += 12;
+    if (ampm[1] === '오전' && hh === 12) hh = 0;
+    return pad2(hh) + ':' + pad2(+ampm[3]);
+  }
+  return '';
+}
+
+/** "2026-12-24" / "2026.12.24" → "YYYY-MM-DD" (input type=date 값). 못 읽으면 '' */
+function normalizeDateForInput(text) {
+  const raw = String(text == null ? '' : text).trim();
+  if (!raw) return '';
+  const m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/.exec(raw);
+  if (!m) return '';
+  const y = +m[1], mo = +m[2], d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  return y + '-' + pad2(mo) + '-' + pad2(d);
+}
+
+/** 저장 전 검증: 문제가 없으면 '' */
+function validateOrderEdit(edit) {
+  const e = edit || {};
+  const t = computeOrderTotals(e.items);
+  if (t.totalQty < 1) return '수량을 하나 이상 남겨 주세요.';
+  if (ORDER_STATUS_VALUES.indexOf(normalizeOrderStatus(e.status)) === -1) return '상태 값이 올바르지 않아요.';
+  if (e.pickupDate != null && String(e.pickupDate).trim() !== '' && normalizeDateForInput(e.pickupDate) === '') {
+    return '픽업 날짜 형식이 올바르지 않아요.';
+  }
+  if (e.pickupTime != null && String(e.pickupTime).trim() !== '' && normalizeTimeForInput(e.pickupTime) === '') {
+    return '픽업 시간 형식이 올바르지 않아요.';
+  }
+  if (e.recipient !== undefined && e.recipient !== null && String(e.recipient).trim() === '') {
+    return '받는분을 입력해 주세요.';
+  }
+  return '';
+}
+
+/** Apps Script updateOrder 요청 본문 */
+function buildOrderEditPayload(code, orderId, edit) {
+  const e = edit || {};
+  const t = computeOrderTotals(e.items);
+  const p = {
+    action: 'updateOrder',
+    code: String(code == null ? '' : code),
+    orderId: String(orderId == null ? '' : orderId).trim(),
+    status: normalizeOrderStatus(e.status),
+    pickupDate: normalizeDateForInput(e.pickupDate),
+    pickupTime: normalizeTimeForInput(e.pickupTime),
+    items: t.qty,
+  };
+  if (e.recipient !== undefined && e.recipient !== null) p.recipient = String(e.recipient).trim();
+  if (e.cardMessage !== undefined && e.cardMessage !== null) p.cardMsg = String(e.cardMessage);
+  if (e.requestNote !== undefined && e.requestNote !== null) p.request = String(e.requestNote);
+  return p;
+}
+
+/** Apps Script deleteOrder 요청 본문 */
+function buildOrderDeletePayload(code, orderId) {
+  return {
+    action: 'deleteOrder',
+    code: String(code == null ? '' : code),
+    orderId: String(orderId == null ? '' : orderId).trim(),
+  };
+}
+
+/** 연동 여부 분기: 'api'(바로 저장) | 'relogin'(코드 재로그인 필요) | 'request'(피클 전달 문구) */
+function orderApiMode(apiUrl, code) {
+  if (!String(apiUrl == null ? '' : apiUrl).trim()) return 'request';
+  if (!code) return 'relogin';
+  return 'api';
+}
+
+/** 연동 전(미연결) 상태에서 피클에게 붙여 넣을 수정 요청 문구 */
+function buildOrderEditRequestMessage(row, edit) {
+  const r = row || {};
+  const e = edit || {};
+  const before = computeOrderTotals(quantitiesFromRow(r));
+  const t = computeOrderTotals(e.items);
+  const orderNo = String(r.orderNo || '').trim() || '(주문번호 없음)';
+  const lines = ['[후추네 꽃다발] 주문 수정 요청', orderNo + ' 수정:'];
+  const arrow = function (a, b) {
+    const x = String(a == null ? '' : a).trim();
+    const y = String(b == null ? '' : b).trim();
+    if (x === y) return y || '—';
+    return (x || '—') + ' → ' + (y || '—');
+  };
+  if (e.status !== undefined) lines.push('- 상태: ' + arrow(r.status, normalizeOrderStatus(e.status)));
+  if (e.pickupDate !== undefined || e.pickupTime !== undefined) {
+    const oldPickup = [normalizeDateForInput(r.pickupDate) || r.pickupDate, normalizeTimeForInput(r.pickupTime) || r.pickupTime]
+      .filter(Boolean).join(' ');
+    const newPickup = [
+      e.pickupDate !== undefined ? normalizeDateForInput(e.pickupDate) : normalizeDateForInput(r.pickupDate),
+      e.pickupTime !== undefined ? normalizeTimeForInput(e.pickupTime) : normalizeTimeForInput(r.pickupTime),
+    ].filter(Boolean).join(' ');
+    lines.push('- 픽업: ' + arrow(oldPickup, newPickup));
+  }
+  if (e.recipient !== undefined && e.recipient !== null) lines.push('- 받는분: ' + arrow(r.recipient, e.recipient));
+  if (e.cardMessage !== undefined && e.cardMessage !== null) {
+    const oldCard = r.masked ? '' : String(r.cardMessage || '');
+    if (String(e.cardMessage) !== oldCard) lines.push('- 카드 문구: ' + (String(e.cardMessage).trim() || '(비움)'));
+  }
+  if (e.requestNote !== undefined && e.requestNote !== null) {
+    const oldReq = r.masked ? '' : String(r.requestNote || '');
+    if (String(e.requestNote) !== oldReq) lines.push('- 요청 사항: ' + (String(e.requestNote).trim() || '(비움)'));
+  }
+  lines.push('- 주문 항목: ' + arrow(before.itemsText || r.items || '', t.itemsText));
+  lines.push('- 총 수량: ' + arrow(before.totalQty + '개', t.totalQty + '개'));
+  lines.push('- 합계 금액: ' + arrow(formatWon(Number(r.amount) || 0), formatWon(t.amount)));
+  return lines.join('\n');
+}
+
+/** 연동 전(미연결) 상태에서 피클에게 붙여 넣을 삭제 요청 문구 */
+function buildOrderDeleteRequestMessage(row) {
+  const r = row || {};
+  const orderNo = String(r.orderNo || '').trim() || '(주문번호 없음)';
+  const lines = ['[후추네 꽃다발] 주문 삭제 요청', orderNo + ' 주문 삭제'];
+  if (r.recipient) lines.push('- 받는분: ' + r.recipient);
+  if (r.items) lines.push('- 주문 항목: ' + r.items);
+  const pickup = [normalizeDateForInput(r.pickupDate) || r.pickupDate, normalizeTimeForInput(r.pickupTime) || r.pickupTime]
+    .filter(Boolean).join(' ');
+  if (pickup) lines.push('- 픽업: ' + pickup);
+  lines.push('- 합계: ' + formatWon(Number(r.amount) || 0));
+  return lines.join('\n');
+}
+
+/** 수정 결과를 스냅샷 행 객체에 반영한 새 객체 */
+function applyOrderEditToRow(row, edit) {
+  const r = row || {};
+  const e = edit || {};
+  const t = computeOrderTotals(e.items);
+  const out = Object.assign({}, r);
+  out.status = normalizeOrderStatus(e.status);
+  out.pickupDate = normalizeDateForInput(e.pickupDate);
+  out.pickupTime = normalizeTimeForInput(e.pickupTime);
+  out.size = t.sizeText;
+  out.flowerBag = t.flowerBagText;
+  out.items = t.itemsText;
+  out.amount = t.amount;
+  out.cost = t.cost;
+  out.margin = t.margin;
+  if (e.recipient !== undefined && e.recipient !== null) out.recipient = String(e.recipient).trim();
+  if (e.cardMessage !== undefined && e.cardMessage !== null) out.cardMessage = String(e.cardMessage);
+  if (e.requestNote !== undefined && e.requestNote !== null) out.requestNote = String(e.requestNote);
+  return out;
+}
+
+/** Apps Script 응답이 있으면 그 값을 우선해 행에 반영 */
+function applyOrderEditResponseToRow(row, edit, data) {
+  const base = applyOrderEditToRow(row, edit);
+  if (!data || typeof data !== 'object') return base;
+  if (data.status != null && data.status !== '') base.status = String(data.status);
+  if (data.pickupDate != null) base.pickupDate = normalizeDateForInput(data.pickupDate) || String(data.pickupDate);
+  if (data.pickupTime != null) base.pickupTime = normalizeTimeForInput(data.pickupTime) || String(data.pickupTime);
+  if (data.recipient != null) base.recipient = String(data.recipient);
+  if (data.items != null) base.items = String(data.items);
+  if (data.size != null) base.size = String(data.size);
+  if (data.flowerBag != null) base.flowerBag = String(data.flowerBag);
+  if (data.amount != null && isFinite(Number(data.amount))) base.amount = Number(data.amount);
+  if (data.cost != null && isFinite(Number(data.cost))) base.cost = Number(data.cost);
+  if (data.margin != null && isFinite(Number(data.margin))) base.margin = Number(data.margin);
+  if (data.cardMessage != null) base.cardMessage = String(data.cardMessage);
+  if (data.requestNote != null) base.requestNote = String(data.requestNote);
+  return base;
 }
 
 /* ----- 사진 목록(photos.json) 해석 ----- */
@@ -734,6 +1065,31 @@ const AdminCore = {
   formatBytes: formatBytes,
   buildPhotoUploadMessage: buildPhotoUploadMessage,
   buildPhotoRemoveMessage: buildPhotoRemoveMessage,
+  ORDER_ITEMS: ORDER_ITEMS,
+  ORDER_SIZE_IDS: ORDER_SIZE_IDS,
+  ORDER_STATUS_VALUES: ORDER_STATUS_VALUES,
+  ORDER_QTY_MAX: ORDER_QTY_MAX,
+  emptyOrderQty: emptyOrderQty,
+  sanitizeOrderQty: sanitizeOrderQty,
+  normalizeOrderStatus: normalizeOrderStatus,
+  buildStatusEditOptions: buildStatusEditOptions,
+  parseOrderQuantities: parseOrderQuantities,
+  parseBagQuantity: parseBagQuantity,
+  quantitiesFromRow: quantitiesFromRow,
+  buildOrderItemsText: buildOrderItemsText,
+  buildOrderSizeText: buildOrderSizeText,
+  buildFlowerBagText: buildFlowerBagText,
+  computeOrderTotals: computeOrderTotals,
+  normalizeTimeForInput: normalizeTimeForInput,
+  normalizeDateForInput: normalizeDateForInput,
+  validateOrderEdit: validateOrderEdit,
+  buildOrderEditPayload: buildOrderEditPayload,
+  buildOrderDeletePayload: buildOrderDeletePayload,
+  orderApiMode: orderApiMode,
+  buildOrderEditRequestMessage: buildOrderEditRequestMessage,
+  buildOrderDeleteRequestMessage: buildOrderDeleteRequestMessage,
+  applyOrderEditToRow: applyOrderEditToRow,
+  applyOrderEditResponseToRow: applyOrderEditResponseToRow,
 };
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -750,6 +1106,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       code: null,        // 로그인 때 입력한 관리자 코드(정규화). 메모리에만 두고 localStorage에 저장하지 않는다.
       snapshot: null,
       expandedKey: null,
+      apiUrl: null,      // 주문 API 주소 덮어쓰기(테스트용). 비어 있으면 PHOTO_API_URL 사용
       tab: 'summary',
       visibleRows: [],
       hiddenCount: 0,
@@ -856,6 +1213,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function handleLeave() {
+      closeOrderEdit();
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
       app.codeHash = null;
       app.code = null;
@@ -874,6 +1232,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     async function handleRefresh() {
       if (!app.codeHash) return;
+      closeOrderEdit();
       const btn = $('refresh-btn');
       const errEl = $('error-banner');
       errEl.hidden = true;
@@ -931,7 +1290,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + (fresh.detail ? fresh.detail.replace(/^\d{4}-/, '') : '갱신 시각 모름') + ' · 읽기 전용';
       }
       const ordersLine = $('orders-line');
-      if (ordersLine) ordersLine.textContent = '오늘 ' + formatKoreanDay(todayKst) + ' 기준 · 읽기 전용';
+      if (ordersLine) ordersLine.textContent = '오늘 ' + formatKoreanDay(todayKst) + ' 기준 · 주문 수정·삭제 가능';
 
       /* 테스트 행 토글 적용 */
       const visible = rows.filter(function (r) { return app.ui.showTests || !r.isTest; });
@@ -1261,6 +1620,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + '    <span class="cell c-phone" data-label="연락처">' + (r.phoneLast4 ? '끝 4자리 ' + escapeHtml(r.phoneLast4) : '—') + '</span>'
           + '    <span class="cell c-pickup" data-label="픽업 일시">' + escapeHtml(pickup) + '</span>'
           + '    <span class="cell c-amount" data-label="합계"><b>' + escapeHtml(formatWon(r.amount)) + '</b></span>'
+          + '    <span class="cell c-edit"><button type="button" class="order-edit-btn" data-action="edit-order" data-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml((r.orderNo || '주문') + ' 수정') + '">수정</button></span>'
           + '    <span class="chev" aria-hidden="true">▾</span>'
           + '  </div>'
           + '  <div class="order-detail"' + (open ? '' : ' hidden') + '>'
@@ -1286,6 +1646,395 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (!key) return;
       app.expandedKey = app.expandedKey === key ? null : key;
       renderDashboard();
+    }
+
+    /* ---------- 주문 수정·삭제 시트 ---------- */
+    const orderEdit = {
+      open: false,
+      rowKey: null,
+      row: null,
+      draft: null,
+      lastFocus: null,
+    };
+
+    function orderApiUrl() {
+      return String(app.apiUrl != null ? app.apiUrl : PHOTO_API_URL);
+    }
+
+    function orderEditMode() {
+      return orderApiMode(orderApiUrl(), app.code);
+    }
+
+    function findOrderRowByKey(key) {
+      const rows = (app.snapshot && Array.isArray(app.snapshot.rows)) ? app.snapshot.rows : [];
+      const list = filterAndSortOrders(rows, app.ui);
+      for (let i = 0; i < list.length; i++) {
+        if (rowKey(list[i], i) === key) return list[i];
+      }
+      return null;
+    }
+
+    function makeOrderEditDraft(row) {
+      return {
+        orderNo: String(row.orderNo || ''),
+        masked: !!row.masked,
+        status: normalizeOrderStatus(row.status) || '접수',
+        pickupDate: normalizeDateForInput(row.pickupDate),
+        pickupTime: normalizeTimeForInput(row.pickupTime),
+        recipient: row.masked ? '' : String(row.recipient || ''),
+        cardMessage: row.masked ? '' : String(row.cardMessage || ''),
+        requestNote: row.masked ? '' : String(row.requestNote || ''),
+        qty: quantitiesFromRow(row),
+        step: 'form',           // 'form' | 'confirm-delete' | 'request'
+        requestKind: '',        // 'edit' | 'delete'
+        requestText: '',
+        error: '',
+        saving: false,
+      };
+    }
+
+    function openOrderEdit(key) {
+      const row = findOrderRowByKey(key);
+      if (!row) return;
+      orderEdit.open = true;
+      orderEdit.rowKey = key;
+      orderEdit.row = row;
+      orderEdit.draft = makeOrderEditDraft(row);
+      orderEdit.lastFocus = document.activeElement;
+      renderOrderEditSheet();
+      const backdrop = $('order-edit-backdrop');
+      const sheet = $('order-edit-sheet');
+      if (backdrop) backdrop.hidden = false;
+      if (sheet) sheet.hidden = false;
+      try { document.body.style.overflow = 'hidden'; } catch (e) { /* ignore */ }
+      const closeBtn = $('order-edit-close');
+      if (closeBtn) { try { closeBtn.focus({ preventScroll: true }); } catch (e2) { closeBtn.focus(); } }
+    }
+
+    function closeOrderEdit() {
+      const wasOpen = orderEdit.open;
+      orderEdit.open = false;
+      orderEdit.rowKey = null;
+      orderEdit.row = null;
+      orderEdit.draft = null;
+      const backdrop = $('order-edit-backdrop');
+      const sheet = $('order-edit-sheet');
+      const body = $('order-edit-body');
+      if (backdrop) backdrop.hidden = true;
+      if (sheet) sheet.hidden = true;
+      if (body) body.innerHTML = '';
+      if (!wasOpen) return;
+      try { document.body.style.overflow = ''; } catch (e) { /* ignore */ }
+      const lf = orderEdit.lastFocus;
+      orderEdit.lastFocus = null;
+      if (lf && lf.focus) { try { lf.focus({ preventScroll: true }); } catch (e3) { /* ignore */ } }
+    }
+
+    function orderEditStatusOptionsHtml(current) {
+      return buildStatusEditOptions(current).map(function (o) {
+        return '<option value="' + escapeHtml(o.value) + '"' + (o.value === current ? ' selected' : '') + '>'
+          + escapeHtml(o.label) + '</option>';
+      }).join('');
+    }
+
+    function renderOrderEditSheet() {
+      const body = $('order-edit-body');
+      const d = orderEdit.draft;
+      const row = orderEdit.row;
+      if (!body || !d || !row) return;
+      const t = computeOrderTotals(d.qty);
+      const parts = [];
+      parts.push('<div class="oe-order-no"><span class="oe-label" style="margin:0">주문번호</span>'
+        + '<b id="oe-order-no">' + escapeHtml(d.orderNo || '—') + '</b></div>');
+
+      if (d.step === 'request') {
+        const note = d.requestKind === 'delete'
+          ? '아직 구글 시트 연동 주소가 연결되지 않았어요. 아래 문구를 복사해서 피클에게 보내면 주문을 삭제해 드려요.'
+          : '아직 구글 시트 연동 주소가 연결되지 않았어요. 아래 문구를 복사해서 피클에게 보내면 그대로 수정해 드려요.';
+        parts.push('<div class="oe-request">'
+          + '<p>' + escapeHtml(note) + '</p>'
+          + '<textarea id="oe-request-text" readonly aria-label="피클에게 보낼 문구">' + escapeHtml(d.requestText) + '</textarea>'
+          + '<div class="oe-request-actions">'
+          + '<button type="button" class="btn btn-primary" data-oe-action="request-copy" id="oe-request-copy">문구 복사</button>'
+          + '<button type="button" class="btn btn-ghost" data-oe-action="request-back" id="oe-request-back">다시 '
+          + (d.requestKind === 'delete' ? '확인' : '수정') + '하기</button>'
+          + '</div></div>');
+        parts.push('<div class="oe-actions"><button type="button" class="btn btn-ghost" data-oe-action="close">닫기</button></div>');
+        body.innerHTML = parts.join('');
+        return;
+      }
+
+      parts.push('<label class="oe-field"><span class="oe-label">상태</span>'
+        + '<select id="oe-status" aria-label="주문 상태">' + orderEditStatusOptionsHtml(d.status) + '</select></label>');
+      parts.push('<div class="oe-row2">'
+        + '<label class="oe-field"><span class="oe-label">픽업 날짜</span><input id="oe-pickup-date" type="date" value="' + escapeHtml(d.pickupDate) + '"></label>'
+        + '<label class="oe-field"><span class="oe-label">픽업 시간</span><input id="oe-pickup-time" type="time" value="' + escapeHtml(d.pickupTime) + '"></label>'
+        + '</div>');
+
+      if (d.masked) {
+        parts.push('<label class="oe-field"><span class="oe-label">받는분 (닉네임) — 하루 지난 주문이라 가려져 있어요. 바꿀 때만 입력</span>'
+          + '<input id="oe-recipient" type="text" value="' + escapeHtml(d.recipient) + '" placeholder="바꿀 닉네임 입력" autocomplete="off"></label>');
+      } else {
+        parts.push('<label class="oe-field"><span class="oe-label">받는분 (닉네임)</span>'
+          + '<input id="oe-recipient" type="text" value="' + escapeHtml(d.recipient) + '" placeholder="받는분 닉네임" autocomplete="off"></label>');
+      }
+
+      parts.push('<div class="oe-items"><span class="oe-label">주문 항목 · 수량</span>');
+      ORDER_ITEMS.forEach(function (it) {
+        const n = sanitizeOrderQty(d.qty[it.id]);
+        parts.push('<div class="oe-qty-row" data-qty-id="' + it.id + '">'
+          + '<div class="oe-qty-name"><b>' + escapeHtml(it.label) + '</b><span>'
+          + escapeHtml(formatWon(it.price)) + ' · 원가 ' + escapeHtml(formatWon(it.cost)) + '</span></div>'
+          + '<div class="oe-stepper">'
+          + '<button type="button" data-oe-action="qty-dec" data-id="' + it.id + '" aria-label="' + escapeHtml(it.label) + ' 수량 줄이기"'
+          + (n <= 0 ? ' disabled' : '') + '>−</button>'
+          + '<span class="oe-qty-val" id="oe-qty-' + it.id + '">' + n + '</span>'
+          + '<button type="button" data-oe-action="qty-inc" data-id="' + it.id + '" aria-label="' + escapeHtml(it.label) + ' 수량 늘리기"'
+          + (n >= ORDER_QTY_MAX ? ' disabled' : '') + '>+</button>'
+          + '</div></div>');
+      });
+      parts.push('</div>');
+
+      if (d.masked) {
+        parts.push('<label class="oe-field"><span class="oe-label">카드 문구 — 바꿀 때만 입력</span>'
+          + '<input id="oe-card-message" type="text" value="' + escapeHtml(d.cardMessage) + '" placeholder="바꿀 카드 문구 입력" autocomplete="off"></label>');
+        parts.push('<label class="oe-field"><span class="oe-label">요청 사항 — 바꿀 때만 입력</span>'
+          + '<input id="oe-request-note" type="text" value="' + escapeHtml(d.requestNote) + '" placeholder="바꿀 요청 사항 입력" autocomplete="off"></label>');
+      } else {
+        parts.push('<label class="oe-field"><span class="oe-label">카드 문구</span>'
+          + '<input id="oe-card-message" type="text" value="' + escapeHtml(d.cardMessage) + '" placeholder="카드 문구 없음" autocomplete="off"></label>');
+        parts.push('<label class="oe-field"><span class="oe-label">요청 사항</span>'
+          + '<input id="oe-request-note" type="text" value="' + escapeHtml(d.requestNote) + '" placeholder="요청 사항 없음" autocomplete="off"></label>');
+      }
+
+      parts.push('<div class="oe-total"><span>합계 금액</span><b id="oe-total-amount">' + escapeHtml(formatWon(t.amount)) + '</b></div>');
+      parts.push('<p class="oe-note">총 ' + t.totalQty + '개 · 예상 원가 ' + escapeHtml(formatWon(t.cost))
+        + ' · 예상 마진 ' + escapeHtml(formatWon(t.margin)) + '</p>');
+
+      if (d.error) parts.push('<div class="oe-error" role="alert">' + escapeHtml(d.error) + '</div>');
+
+      if (d.step === 'confirm-delete') {
+        parts.push('<div class="oe-confirm" role="alertdialog" aria-label="주문 삭제 확인">'
+          + '<p><b>' + escapeHtml(d.orderNo) + '</b> 주문을 정말 삭제할까요? 구글 시트에서도 지워지며 되돌릴 수 없어요.</p>'
+          + '<div class="oe-confirm-btns">'
+          + '<button type="button" class="btn btn-danger" data-oe-action="delete-confirm" id="oe-delete-confirm"'
+          + (d.saving ? ' disabled' : '') + '>' + (d.saving ? '삭제 중…' : '삭제 확정') + '</button>'
+          + '<button type="button" class="btn btn-ghost" data-oe-action="delete-cancel" id="oe-delete-cancel"'
+          + (d.saving ? ' disabled' : '') + '>취소</button>'
+          + '</div></div>');
+      } else {
+        parts.push('<div class="oe-actions">'
+          + '<button type="button" class="btn btn-primary btn-block" data-oe-action="save" id="oe-save"'
+          + (d.saving ? ' disabled' : '') + '>' + (d.saving ? '저장 중…' : '저장하기') + '</button>'
+          + '<button type="button" class="btn btn-soft-danger btn-block" data-oe-action="delete" id="oe-delete"'
+          + (d.saving ? ' disabled' : '') + '>주문 삭제</button>'
+          + '</div>');
+      }
+      body.innerHTML = parts.join('');
+      bindOrderEditInputs();
+      if (d.step === 'confirm-delete') {
+        const cb = $('oe-delete-cancel');
+        if (cb) { try { cb.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+      }
+    }
+
+    function bindOrderEditInputs() {
+      const d = orderEdit.draft;
+      if (!d) return;
+      const on = function (id, evName, fn) {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener(evName, function () { fn(el.value); });
+      };
+      on('oe-status', 'change', function (v) { d.status = v; });
+      on('oe-pickup-date', 'input', function (v) { d.pickupDate = v; });
+      on('oe-pickup-time', 'input', function (v) { d.pickupTime = v; });
+      on('oe-recipient', 'input', function (v) { d.recipient = v; });
+      on('oe-card-message', 'input', function (v) { d.cardMessage = v; });
+      on('oe-request-note', 'input', function (v) { d.requestNote = v; });
+    }
+
+    function syncOrderEditDraftFromDom() {
+      const d = orderEdit.draft;
+      if (!d) return;
+      const setIf = function (id, prop) { const el = $(id); if (el) d[prop] = el.value; };
+      if (d.step !== 'request') {
+        setIf('oe-status', 'status');
+        setIf('oe-pickup-date', 'pickupDate');
+        setIf('oe-pickup-time', 'pickupTime');
+        setIf('oe-recipient', 'recipient');
+        setIf('oe-card-message', 'cardMessage');
+        setIf('oe-request-note', 'requestNote');
+      }
+    }
+
+    function editFromDraft(d) {
+      const edit = {
+        status: d.status,
+        pickupDate: d.pickupDate,
+        pickupTime: d.pickupTime,
+        items: Object.assign({}, d.qty),
+      };
+      if (!d.masked) {
+        edit.recipient = String(d.recipient || '').trim();
+        edit.cardMessage = String(d.cardMessage || '');
+        edit.requestNote = String(d.requestNote || '');
+      } else {
+        if (String(d.recipient || '').trim()) edit.recipient = String(d.recipient).trim();
+        if (String(d.cardMessage || '').trim()) edit.cardMessage = String(d.cardMessage);
+        if (String(d.requestNote || '').trim()) edit.requestNote = String(d.requestNote);
+      }
+      return edit;
+    }
+
+    async function orderApiPost(payload) {
+      const url = orderApiUrl();
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+          redirect: 'follow',
+        });
+      } catch (e) {
+        throw new Error('인터넷 연결을 확인하고 다시 시도해 주세요.');
+      }
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!data) {
+        if (!res.ok) throw new Error('Apps Script에 연결하지 못했어요. (' + res.status + ')');
+        throw new Error('Apps Script 응답을 읽지 못했어요. 배포 주소를 확인해 주세요.');
+      }
+      if (data.ok !== true) throw new Error(data.error || '요청을 처리하지 못했어요.');
+      return data;
+    }
+
+    async function handleOrderEditAction(action, el) {
+      const d = orderEdit.draft;
+      const row = orderEdit.row;
+      if (!d || !row || !action) return;
+
+      if (action === 'qty-inc' || action === 'qty-dec') {
+        syncOrderEditDraftFromDom();
+        const id = el && el.getAttribute ? el.getAttribute('data-id') : '';
+        if (!id || !Object.prototype.hasOwnProperty.call(d.qty, id)) return;
+        const cur = sanitizeOrderQty(d.qty[id]);
+        d.qty[id] = action === 'qty-inc' ? Math.min(ORDER_QTY_MAX, cur + 1) : Math.max(0, cur - 1);
+        d.error = '';
+        renderOrderEditSheet();
+        const again = document.querySelector('#order-edit-sheet [data-oe-action="' + action + '"][data-id="' + id + '"]');
+        if (again && !again.disabled) { try { again.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+        return;
+      }
+      if (action === 'delete') {
+        syncOrderEditDraftFromDom();
+        d.step = 'confirm-delete';
+        d.error = '';
+        renderOrderEditSheet();
+        return;
+      }
+      if (action === 'delete-cancel') {
+        syncOrderEditDraftFromDom();
+        d.step = 'form';
+        d.error = '';
+        renderOrderEditSheet();
+        return;
+      }
+      if (action === 'request-back') {
+        d.step = 'form';
+        d.requestKind = '';
+        d.requestText = '';
+        d.error = '';
+        renderOrderEditSheet();
+        return;
+      }
+      if (action === 'close') { closeOrderEdit(); return; }
+      if (action === 'request-copy') {
+        const ok = await copyText(d.requestText);
+        showToast(ok ? '요청 문구를 복사했어요. 피클과의 채팅에 붙여넣어 주세요.' : '문구를 직접 복사해 피클에게 보내 주세요.');
+        return;
+      }
+      if (d.saving) return;
+
+      if (action === 'save') {
+        syncOrderEditDraftFromDom();
+        const edit = editFromDraft(d);
+        const err = validateOrderEdit(edit);
+        if (err) { d.error = err; renderOrderEditSheet(); showToast(err); return; }
+        const mode = orderEditMode();
+        if (mode === 'request') {
+          d.step = 'request';
+          d.requestKind = 'edit';
+          d.requestText = buildOrderEditRequestMessage(row, edit);
+          d.error = '';
+          renderOrderEditSheet();
+          return;
+        }
+        if (mode === 'relogin') {
+          d.error = '코드로 다시 로그인하면 주문을 바로 수정할 수 있어요.';
+          renderOrderEditSheet();
+          return;
+        }
+        d.saving = true;
+        d.error = '';
+        renderOrderEditSheet();
+        try {
+          const data = await orderApiPost(buildOrderEditPayload(app.code, row.orderNo, edit));
+          const updated = applyOrderEditResponseToRow(row, edit, data);
+          Object.keys(updated).forEach(function (k) { row[k] = updated[k]; });
+          d.saving = false;
+          closeOrderEdit();
+          renderDashboard();
+          showToast('주문을 수정했어요');
+        } catch (e) {
+          d.saving = false;
+          d.error = (e && e.message) || '주문을 수정하지 못했어요.';
+          renderOrderEditSheet();
+          showToast('주문을 수정하지 못했어요.');
+        }
+        return;
+      }
+
+      if (action === 'delete-confirm') {
+        const mode = orderEditMode();
+        if (mode === 'request') {
+          d.step = 'request';
+          d.requestKind = 'delete';
+          d.requestText = buildOrderDeleteRequestMessage(row);
+          d.error = '';
+          renderOrderEditSheet();
+          return;
+        }
+        if (mode === 'relogin') {
+          d.step = 'form';
+          d.error = '코드로 다시 로그인하면 주문을 바로 삭제할 수 있어요.';
+          renderOrderEditSheet();
+          return;
+        }
+        d.saving = true;
+        d.error = '';
+        renderOrderEditSheet();
+        try {
+          await orderApiPost(buildOrderDeletePayload(app.code, row.orderNo));
+          const rows = (app.snapshot && Array.isArray(app.snapshot.rows)) ? app.snapshot.rows : [];
+          const idx = rows.indexOf(row);
+          if (idx >= 0) rows.splice(idx, 1);
+          if (app.snapshot) app.snapshot.rowCount = rows.length;
+          app.expandedKey = null;
+          d.saving = false;
+          closeOrderEdit();
+          renderDashboard();
+          showToast('주문을 삭제했어요');
+        } catch (e) {
+          d.saving = false;
+          d.step = 'form';
+          d.error = (e && e.message) || '주문을 삭제하지 못했어요.';
+          renderOrderEditSheet();
+          showToast('주문을 삭제하지 못했어요.');
+        }
+        return;
+      }
     }
 
     /* ---------- 사진 관리 ---------- */
@@ -1904,13 +2653,31 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
       const body = $('orders-body');
       body.addEventListener('click', function (ev) {
+        const editBtn = ev.target.closest ? ev.target.closest('[data-action="edit-order"]') : null;
+        if (editBtn) { openOrderEdit(editBtn.getAttribute('data-key')); return; }
         const rowEl = ev.target.closest ? ev.target.closest('.order-row') : null;
         if (rowEl) toggleRow(rowEl);
       });
       body.addEventListener('keydown', function (ev) {
         if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+        if (ev.target && ev.target.closest && ev.target.closest('[data-action="edit-order"]')) return;
         const rowEl = ev.target.closest ? ev.target.closest('.order-row') : null;
         if (rowEl) { ev.preventDefault(); toggleRow(rowEl); }
+      });
+
+      /* 주문 수정·삭제 바텀시트 */
+      const oeSheet = $('order-edit-sheet');
+      if (oeSheet) {
+        oeSheet.addEventListener('click', function (ev) {
+          const btn = ev.target.closest ? ev.target.closest('[data-oe-action]') : null;
+          if (!btn) return;
+          handleOrderEditAction(btn.getAttribute('data-oe-action'), btn);
+        });
+      }
+      const oeBackdrop = $('order-edit-backdrop');
+      if (oeBackdrop) oeBackdrop.addEventListener('click', closeOrderEdit);
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && orderEdit.open) { ev.preventDefault(); closeOrderEdit(); }
       });
 
       boot();
@@ -1923,6 +2690,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       app: app,
       AdminCore: AdminCore,
       photo: photo,
+      orderEdit: orderEdit,
+      openOrderEdit: openOrderEdit,
+      closeOrderEdit: closeOrderEdit,
+      renderOrderEditSheet: renderOrderEditSheet,
       renderDashboard: renderDashboard,
       renderPhotos: renderPhotos,
       loadPhotos: loadPhotos,
