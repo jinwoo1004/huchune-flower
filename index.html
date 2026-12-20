@@ -21,6 +21,7 @@
     --fill:#F2F4F6;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
   html,body{margin:0;padding:0;height:100%}
   html.locked,html.locked body{overflow:hidden}
   body{overflow-x:hidden}
@@ -41,14 +42,6 @@
     padding:calc(4px + env(safe-area-inset-top)) 20px 4px;
   }
   .navbar{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;height:44px}
-  .back{
-    display:flex;align-items:center;gap:1px;height:44px;margin-left:-8px;padding:0 8px;
-    border:none;background:none;border-radius:12px;font-size:14px;font-weight:600;color:var(--sub);
-    letter-spacing:-.2px;cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:background .15s,transform .1s;
-  }
-  .back .chev{font-size:22px;line-height:1;font-weight:400;color:var(--ink);margin-top:-2px}
-  .back:active{background:var(--fill);transform:scale(.95)}
-  .back[hidden]{display:none}
   .prog{flex:1;display:flex;gap:4px;min-width:0}
   .prog i{flex:1;height:3px;border-radius:99px;background:var(--line);overflow:hidden}
   .prog i b{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .34s cubic-bezier(.22,.8,.3,1)}
@@ -185,6 +178,10 @@
   }
   .cta:active:not(:disabled){background:var(--accent-deep);transform:scale(.985)}
   .cta:disabled{background:#D1D6DB;color:#FFFFFF;cursor:default}
+  .bar-actions{display:flex;gap:8px}
+  .bar-actions .cta{flex:1;min-width:0}
+  .bar-actions .cta.prev{flex:0 0 104px;width:auto;background:var(--fill);color:#4E5968}
+  .bar-actions .cta.prev:active:not(:disabled){background:#E8EBEE}
 
   /* 주문 확인 바텀시트 */
   .sheet{position:fixed;inset:0;background:rgba(23,29,38,.45);display:none;align-items:flex-end;z-index:20}
@@ -251,6 +248,58 @@
   .linkbtn{display:block;margin:10px auto 0;border:none;background:none;padding:6px 10px;font-size:13.5px;font-weight:500;color:var(--sub);letter-spacing:-.2px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .linkbtn:active{color:var(--ink)}
   .done-in .status{text-align:center}
+
+  /* 홈 화면 (브랜드 + 공개 후기 + 주문하기) */
+  #homeView{display:none}
+  body.view-home #homeView{display:block}
+  body.view-home .app, body.view-home .bar{display:none}
+  .home-bar{display:none}
+  body.view-home .home-bar{
+    display:block;position:fixed;left:0;right:0;bottom:0;z-index:7;background:#fff;border-top:1px solid var(--line);
+    padding:12px 20px calc(12px + env(safe-area-inset-bottom));
+  }
+  .home-wrap{width:100%;max-width:560px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 20px calc(170px + env(safe-area-inset-bottom));min-width:0}
+  .home-head{padding:24px 0 20px}
+  .home-brand{display:block;font-size:30px;font-weight:800;letter-spacing:-.9px;line-height:1.2;color:var(--ink)}
+  .home-intro{margin:8px 0 0;font-size:15px;color:var(--sub);letter-spacing:-.25px;line-height:1.5}
+  .home-sec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 10px}
+  .home-sec-left{min-width:0}
+  .home-sec-title{font-size:18px;font-weight:800;letter-spacing:-.4px;margin:0;color:var(--ink)}
+  .home-rev-sum{display:block;margin-top:4px;font-size:13px;font-weight:600;color:var(--sub);letter-spacing:-.2px}
+  .home-rev-sum b{color:var(--accent-deep);font-weight:800}
+  .home-write-btn{
+    flex:0 0 auto;height:36px;padding:0 14px;border:none;border-radius:99px;background:var(--accent-weak);color:var(--accent-deep);
+    font-family:inherit;font-size:13.5px;font-weight:700;letter-spacing:-.2px;white-space:nowrap;cursor:pointer;
+    transition:background .15s,transform .1s;
+  }
+  .home-write-btn:active{background:#D5E6FF;transform:scale(.96)}
+  .rev-list{display:flex;flex-direction:column;gap:10px}
+  .rev-card{background:var(--fill);border-radius:16px;padding:14px 16px}
+  .rev-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .rev-stars{display:inline-flex;gap:1px;color:#D1D6DB}
+  .rev-stars .rs{display:inline-flex}
+  .rev-stars .rs svg{width:14px;height:14px;display:block;fill:currentColor}
+  .rev-stars .rs.on{color:var(--accent)}
+  .rev-date{font-size:12px;color:var(--hint);letter-spacing:-.1px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rev-content{margin:0 0 10px;font-size:15px;line-height:1.55;letter-spacing:-.25px;color:var(--ink);overflow-wrap:anywhere}
+  .rev-foot{display:flex;align-items:center;gap:6px;font-size:13px;letter-spacing:-.2px}
+  .rev-name{font-weight:700;color:#4E5968}
+  .rev-size{color:var(--hint)}
+  .rev-size::before{content:"·";margin-right:6px;color:var(--hint)}
+  .home-empty{
+    display:flex;flex-direction:column;align-items:center;gap:4px;padding:28px 16px;
+    text-align:center;background:var(--fill);border-radius:16px;
+  }
+  .home-empty strong{font-size:15px;font-weight:700;color:#4E5968;letter-spacing:-.25px}
+  .home-empty span{font-size:13.5px;color:var(--hint);letter-spacing:-.2px}
+  .home-empty .home-write-btn{margin-top:10px}
+  .more-btn{
+    display:block;width:100%;height:46px;margin-top:10px;border:none;border-radius:12px;background:var(--fill);color:#4E5968;
+    font-family:inherit;font-size:14px;font-weight:700;letter-spacing:-.2px;cursor:pointer;transition:background .15s,transform .1s;
+  }
+  .more-btn:active{background:#E8EBEE;transform:scale(.985)}
+  .home-bar .cta.secondary{margin-top:8px;height:52px;background:var(--accent-weak);color:var(--accent-deep);font-size:16px}
+  .home-bar .cta.secondary:active{background:#D5E6FF}
 
   /* 후기 작성 화면 (전체 화면) */
   .review-overlay{position:fixed;inset:0;z-index:40;background:#fff;display:none;overflow-y:auto;overscroll-behavior:contain}
@@ -319,6 +368,7 @@
   .review-done[hidden]{display:none}
   .review-done h2{font-size:22px;font-weight:800;letter-spacing:-.6px;margin:0 0 8px}
   .review-done p{font-size:14.5px;color:var(--sub);letter-spacing:-.2px;line-height:1.5;margin:0 0 26px}
+  .review-note{display:inline-block;margin-top:6px;font-size:13px;color:var(--hint)}
   .review-overlay.done .review-done .check{animation:checkPop .5s cubic-bezier(.2,1.5,.4,1) both}
   .review-overlay.done .review-done .check svg path{animation:checkDraw .32s .18s ease-out both}
 
@@ -372,11 +422,41 @@
   }
 </style>
 </head>
-<body>
+<body class="view-home">
+<div id="homeView">
+  <div class="home-wrap">
+    <header class="home-head">
+      <span class="home-brand">후추네</span>
+      <p class="home-intro">그날의 계절 생화로 만드는 꽃다발, 원하는 시간에 픽업하세요</p>
+    </header>
+    <section aria-labelledby="homeRevTitle">
+      <div class="home-sec-head">
+        <div class="home-sec-left">
+          <h1 class="home-sec-title" id="homeRevTitle">후기</h1>
+          <span class="home-rev-sum" id="reviewSummary" hidden></span>
+        </div>
+        <button type="button" class="home-write-btn" id="homeReviewWrite">후기 남기기</button>
+      </div>
+      <div class="rev-list" id="reviewList"></div>
+      <div class="home-empty" id="reviewEmpty" hidden>
+        <strong>아직 후기가 없어요</strong>
+        <span>첫 후기를 남겨 주세요</span>
+        <button type="button" class="home-write-btn" id="emptyReviewWrite">후기 남기기</button>
+      </div>
+      <button type="button" class="more-btn" id="reviewMore" hidden>후기 더 보기</button>
+    </section>
+  </div>
+</div>
+<div class="home-bar" id="homeBar">
+  <div class="bar-in">
+    <button type="button" class="cta" id="homeOrder">주문하기</button>
+    <button type="button" class="cta secondary" id="homeReviewWriteBottom">후기 남기기</button>
+  </div>
+</div>
+
 <div class="app">
   <header class="top">
     <div class="navbar">
-      <button type="button" class="back" id="back" aria-label="이전 단계로"><span class="chev" aria-hidden="true">‹</span><span>이전</span></button>
       <div class="prog" id="prog" role="progressbar" aria-label="주문 진행" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
       <span class="stepnum" id="stepNum">1/4</span>
     </div>
@@ -390,7 +470,10 @@
       <span class="sumline" id="sumLine">상품을 골라 주세요</span>
       <strong class="total" id="total">0원</strong>
     </div>
-    <button type="button" class="cta" id="next" disabled>다음</button>
+    <div class="bar-actions">
+      <button type="button" class="cta prev" id="prev" hidden>이전</button>
+      <button type="button" class="cta" id="next" disabled>다음</button>
+    </div>
   </div>
 </div>
 
@@ -478,7 +561,7 @@
   <div class="review-done" id="reviewDoneView" hidden>
     <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <h2>후기 남겨 주셔서 고마워요</h2>
-    <p>소중한 후기 잘 읽어 볼게요.</p>
+    <p>소중한 후기 잘 읽어 볼게요.<br><span class="review-note">관리자가 확인 후 공개돼요</span></p>
     <button type="button" class="primary big" id="rvDoneClose">닫기</button>
   </div>
 </div>
@@ -836,7 +919,6 @@ function draw(){
   }
   var prog = $('prog');
   if (prog) prog.setAttribute('aria-valuenow', String(state.step + 1));
-  $('back').hidden = state.step === 0;
   if ($('stepNum')) $('stepNum').textContent = (state.step + 1) + '/' + STEPS.length;
 
   var scr = $('screen');
@@ -852,6 +934,7 @@ function refresh(){
   $('sumLine').textContent = summaryLine();
   $('next').disabled = !STEPS[state.step].valid();
   $('next').textContent = state.step === STEPS.length - 1 ? '주문서 만들기' : '다음';
+  $('prev').hidden = state.step === 0;
   updatePickupUI();
 }
 
@@ -947,7 +1030,7 @@ $('next').addEventListener('click', function(){
   openSheet();
 });
 
-$('back').addEventListener('click', function(){
+$('prev').addEventListener('click', function(){
   if (state.step > 0){
     state.step--;
     draw();
@@ -1192,7 +1275,10 @@ $('finishReview').addEventListener('click', function(){
   openReview({ fromOrder: true });
 });
 $('finishNew').addEventListener('click', resetOrder);
-$('finishClose').addEventListener('click', resetOrder);
+$('finishClose').addEventListener('click', function(){
+  resetOrder();
+  goHome();
+});
 
 /* 후기 작성 화면 */
 var review = {
@@ -1389,6 +1475,126 @@ $('rvStars').addEventListener('click', function(e){
   updateReviewSubmit();
 });
 
+/* 홈 화면: 공개 후기(reviews.json) + 주문하기/후기 남기기 */
+var reviews = [];
+var reviewsLoaded = false;
+var reviewShowAll = false;
+var HOME_REVIEW_LIMIT = 6;
+var currentView = '';
+
+function fmtRevDate(d){
+  var s = String(d || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10).replace(/-/g, '.');
+  return s;
+}
+function cleanReview(r){
+  if (!r || typeof r !== 'object') return null;
+  var content = (typeof r.content === 'string') ? r.content.trim() : '';
+  var name = (typeof r.name === 'string') ? r.name.trim() : '';
+  var rating = parseInt(r.rating, 10);
+  if (!content || !name || isNaN(rating) || rating < 1 || rating > 5) return null;
+  return {
+    name: name,
+    size: (typeof r.size === 'string') ? r.size.trim() : '',
+    rating: Math.min(5, Math.max(1, rating)),
+    content: content,
+    date: fmtRevDate(r.date)
+  };
+}
+function reviewCardHTML(r){
+  var stars = '';
+  for (var i = 1; i <= 5; i++){
+    stars += '<span class="rs' + (i <= r.rating ? ' on' : '') + '">' + ICON_STAR + '</span>';
+  }
+  return '<article class="rev-card">' +
+    '<div class="rev-card-top">' +
+      '<span class="rev-stars" role="img" aria-label="별점 ' + r.rating + '점">' + stars + '</span>' +
+      (r.date ? '<span class="rev-date">' + esc(r.date) + '</span>' : '') +
+    '</div>' +
+    '<p class="rev-content">' + esc(r.content) + '</p>' +
+    '<div class="rev-foot"><span class="rev-name">' + esc(r.name) + '</span>' +
+      (r.size ? '<span class="rev-size">' + esc(r.size) + '</span>' : '') +
+    '</div>' +
+  '</article>';
+}
+function renderHomeReviews(){
+  var listEl = $('reviewList'), sumEl = $('reviewSummary'), emptyEl = $('reviewEmpty'), moreEl = $('reviewMore');
+  if (!listEl || !sumEl || !emptyEl || !moreEl) return;
+  var total = reviews.length;
+  if (!total){
+    listEl.innerHTML = '';
+    sumEl.hidden = true;
+    sumEl.textContent = '';
+    emptyEl.hidden = false;
+    moreEl.hidden = true;
+    return;
+  }
+  emptyEl.hidden = true;
+  var sum = 0;
+  reviews.forEach(function(r){ sum += r.rating; });
+  sumEl.innerHTML = '평균 <b>' + (sum / total).toFixed(1) + '</b> · 후기 ' + total + '개';
+  sumEl.hidden = false;
+  var shown = reviewShowAll ? reviews : reviews.slice(0, HOME_REVIEW_LIMIT);
+  listEl.innerHTML = shown.map(reviewCardHTML).join('');
+  moreEl.hidden = total <= HOME_REVIEW_LIMIT || reviewShowAll;
+}
+function setReviews(list){
+  reviews = (Array.isArray(list) ? list : []).map(cleanReview).filter(Boolean);
+  reviews.sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); });
+  reviewsLoaded = true;
+  renderHomeReviews();
+}
+function loadReviews(){
+  try {
+    fetch('reviews.json', { cache: 'no-store' })
+      .then(function(res){
+        if (!res || !res.ok) throw new Error('reviews.json unavailable');
+        return res.json();
+      })
+      .then(function(doc){
+        var list = (doc && Array.isArray(doc.reviews)) ? doc.reviews : [];
+        setReviews(list);
+      })
+      .catch(function(){ setReviews([]); });
+  } catch (e){
+    setReviews([]);
+  }
+}
+function showView(v){
+  var order = (v === 'order');
+  document.body.classList.toggle('view-home', !order);
+  if (currentView !== v){
+    currentView = v;
+    reviewShowAll = false;
+    if (order){
+      draw();
+    } else {
+      renderHomeReviews();
+      loadReviews();
+    }
+    window.scrollTo(0, 0);
+  }
+}
+function goOrder(){
+  if (location.hash === '#order') showView('order');
+  else location.hash = '#order';
+}
+function goHome(){
+  if (location.hash === '#home' || location.hash === '') showView('home');
+  else location.hash = '#home';
+}
+window.addEventListener('hashchange', function(){
+  showView(location.hash === '#order' ? 'order' : 'home');
+});
+$('homeOrder').addEventListener('click', goOrder);
+$('homeReviewWrite').addEventListener('click', function(){ openReview({ fromOrder: false }); });
+$('homeReviewWriteBottom').addEventListener('click', function(){ openReview({ fromOrder: false }); });
+$('emptyReviewWrite').addEventListener('click', function(){ openReview({ fromOrder: false }); });
+$('reviewMore').addEventListener('click', function(){
+  reviewShowAll = true;
+  renderHomeReviews();
+});
+
 (function init(){
   var anyQtyKey = false;
   allItems().forEach(function(it){
@@ -1409,6 +1615,7 @@ $('rvStars').addEventListener('click', function(e){
   if (state.date && (state.date < todayYMD() || state.date > dateMaxYMD())) state.date = '';
   if (state.time) state.time = snapTimeStr(state.time);
   draw();
+  showView(location.hash === '#order' ? 'order' : 'home');
 })();
 </script>
 </body>
