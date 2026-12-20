@@ -229,6 +229,274 @@ function computeKpis(rows, todayKst) {
   return k;
 }
 
+/* ----- 요약 탭: KPI 증감·일별 시리즈·사이즈·픽업 계산 ----- */
+
+const SIZE_KEYS = [
+  { id: 'mini', label: 'MINI' },
+  { id: 's', label: 'S' },
+  { id: 'm', label: 'M' },
+  { id: 'l', label: 'L' },
+  { id: 'xl', label: 'XL' },
+];
+const SIZE_TOKEN_RE = /\b(MINI|XL|S|M|L)(?!IZE)(?:\s*SIZE)?(?:\s*[x×*]\s*(\d+))?/gi;
+
+/** "YYYY-MM-DD"에 delta일을 더한 날짜 문자열 */
+function addDaysKst(dateStr, delta) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + Number(delta || 0)));
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+}
+
+/** fromStr → toStr 사이 일수 (toStr - fromStr) */
+function diffDaysKst(fromStr, toStr) {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fromStr || ''));
+  const b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(toStr || ''));
+  if (!a || !b) return 0;
+  return Math.round((Date.UTC(+b[1], +b[2] - 1, +b[3]) - Date.UTC(+a[1], +a[2] - 1, +a[3])) / 86400000);
+}
+
+/** 주문일시(한국시간 문자열) → "YYYY-MM-DD" (못 읽으면 '') */
+function rowOrderDate(row) {
+  const p = parseSheetDateTime(row && row.orderedAt);
+  return p ? p.y + '-' + pad2(p.m) + '-' + pad2(p.d) : '';
+}
+
+/** Y축 눈금 간격을 1·2·2.5·5·10 × 10^n 중에서 고른다 */
+function niceStep(rawStep) {
+  if (!(rawStep > 0)) return 1;
+  const pow = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const f = rawStep / pow;
+  let n;
+  if (f <= 1) n = 1;
+  else if (f <= 2) n = 2;
+  else if (f <= 2.5) n = 2.5;
+  else if (f <= 5) n = 5;
+  else n = 10;
+  return n * pow;
+}
+
+/** Y축 눈금: 최댓값을 덮는 0..top 눈금 배열 */
+function chartScale(maxValue, intervals) {
+  const iv = Math.max(1, parseInt(intervals, 10) || 4);
+  const max = Math.max(0, Number(maxValue) || 0);
+  if (max <= 0) return { max: 1000, step: 250, ticks: [0, 250, 500, 750, 1000] };
+  const step = niceStep(max / iv);
+  const top = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(Math.round(v));
+  return { max: top, step: step, ticks: ticks };
+}
+
+/** X축 라벨을 겹치지 않게 솎아 낸 인덱스 (마지막 = 오늘은 항상 포함) */
+function pickXLabelIndexes(count, maxLabels) {
+  const n = Math.max(0, count | 0);
+  if (n === 0) return [];
+  const maxL = Math.max(2, maxLabels | 0 || 2);
+  if (n <= maxL) { const all = []; for (let i = 0; i < n; i++) all.push(i); return all; }
+  const step = Math.ceil(n / maxL);
+  const out = [];
+  for (let i = n - 1; i >= 0; i -= step) out.unshift(i);
+  return out;
+}
+
+/** "2026-12-21" → "12/21" */
+function shortMonthDay(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!m) return String(dateStr || '');
+  return (+m[2]) + '/' + (+m[3]);
+}
+
+/** "2026-12-21" → "12월 21일 (월)" */
+function formatMonthDayKorean(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!m) return String(dateStr || '');
+  const wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  return (+m[2]) + '월 ' + (+m[3]) + '일 (' + wd + ')';
+}
+
+/**
+ * 일별 매출·수익 시리즈. opts.days = 7 | 14 | 30 | 'all', opts.todayKst.
+ * 주문일시(orderedAt)의 한국시간 날짜로 묶고, 값이 0인 날도 빠짐없이 넣는다.
+ */
+function buildDailySeries(rows, opts) {
+  const o = opts || {};
+  const list = rows || [];
+  const today = String(o.todayKst || kstDateString(new Date()));
+  const isAll = o.days === 'all' || o.days === '전체';
+  let startDate;
+  if (isAll) {
+    let earliest = '';
+    for (let i = 0; i < list.length; i++) {
+      const d = rowOrderDate(list[i]);
+      if (d && (!earliest || d < earliest)) earliest = d;
+    }
+    const minStart = addDaysKst(today, -6); // 최소 7일 폭
+    if (!earliest || earliest > minStart) earliest = minStart;
+    if (earliest > today) earliest = today;
+    startDate = earliest;
+  } else {
+    const n = Math.max(1, parseInt(o.days, 10) || 14);
+    startDate = addDaysKst(today, -(n - 1));
+  }
+  const nDays = Math.max(1, diffDaysKst(startDate, today) + 1);
+  const map = new Map();
+  for (let i = 0; i < nDays; i++) {
+    const date = addDaysKst(startDate, i);
+    map.set(date, { date: date, revenue: 0, margin: 0, count: 0 });
+  }
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    const day = map.get(rowOrderDate(r));
+    if (!day) continue;
+    const amt = Number(r.amount) || 0;
+    const mg = (r.margin != null && r.margin !== '' && isFinite(Number(r.margin)))
+      ? Number(r.margin) : (amt - (Number(r.cost) || 0));
+    day.revenue += amt;
+    day.margin += mg;
+    day.count += 1;
+  }
+  const days = [];
+  let totalRevenue = 0, totalMargin = 0, totalCount = 0;
+  map.forEach(function (v) { days.push(v); totalRevenue += v.revenue; totalMargin += v.margin; totalCount += v.count; });
+  return { startDate: startDate, endDate: today, days: days, totalRevenue: totalRevenue, totalMargin: totalMargin, totalCount: totalCount };
+}
+
+/**
+ * 요약 KPI: 오늘 매출 / 이번 달 매출 / 주문 건수 / 평균 마진율과 비교용 지난 기간 값.
+ * 날짜는 모두 한국시간 "YYYY-MM-DD" 기준. 이번 달은 1일~오늘, 지난달은 1일~같은 날짜(말일 보정).
+ */
+function computeSummary(rows, todayKst) {
+  const list = rows || [];
+  let today = String(todayKst || kstDateString(new Date()));
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
+  if (!m) { today = kstDateString(new Date()); m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today); }
+  const y = +m[1], mo = +m[2], day = +m[3];
+  const yesterday = addDaysKst(today, -1);
+  const monthStart = y + '-' + pad2(mo) + '-01';
+  const prevStartDate = new Date(Date.UTC(y, mo - 2, 1));
+  const py = prevStartDate.getUTCFullYear(), pmo = prevStartDate.getUTCMonth() + 1;
+  const prevMonthStart = py + '-' + pad2(pmo) + '-01';
+  const prevMonthLastDay = new Date(Date.UTC(y, mo - 1, 0)).getUTCDate();
+  const prevMonthSameEnd = py + '-' + pad2(pmo) + '-' + pad2(Math.min(day, prevMonthLastDay));
+
+  const s = {
+    today: today, yesterday: yesterday, monthStart: monthStart,
+    prevMonthStart: prevMonthStart, prevMonthSameEnd: prevMonthSameEnd,
+    totalOrders: 0, revenue: 0, cost: 0, margin: 0, marginRate: 0,
+    todayRevenue: 0, yesterdayRevenue: 0, todayOrders: 0, yesterdayOrders: 0,
+    monthRevenue: 0, monthCost: 0, monthMargin: 0, monthMarginRate: 0, monthOrders: 0,
+    prevMonthRevenue: 0, prevMonthCost: 0, prevMonthMarginRate: 0, prevMonthOrders: 0,
+    pending: 0, todayPickup: 0,
+  };
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    const amt = Number(r.amount) || 0;
+    const cst = Number(r.cost) || 0;
+    const mg = (r.margin != null && r.margin !== '' && isFinite(Number(r.margin))) ? Number(r.margin) : (amt - cst);
+    const d = rowOrderDate(r);
+    if (String(r.size == null ? '' : r.size).trim() !== '') s.totalOrders += 1;
+    s.revenue += amt; s.cost += cst; s.margin += mg;
+    if (String(r.status == null ? '' : r.status).trim() === '접수') s.pending += 1;
+    if (String(r.pickupDate == null ? '' : r.pickupDate).trim() === today) s.todayPickup += 1;
+    if (d === today) { s.todayRevenue += amt; s.todayOrders += 1; }
+    if (d === yesterday) { s.yesterdayRevenue += amt; s.yesterdayOrders += 1; }
+    if (d >= monthStart && d <= today) { s.monthRevenue += amt; s.monthCost += cst; s.monthOrders += 1; }
+    if (d >= prevMonthStart && d <= prevMonthSameEnd) { s.prevMonthRevenue += amt; s.prevMonthCost += cst; s.prevMonthOrders += 1; }
+  }
+  s.marginRate = s.revenue > 0 ? (s.margin / s.revenue) * 100 : 0;
+  s.monthMargin = s.monthRevenue - s.monthCost;
+  s.monthMarginRate = s.monthRevenue > 0 ? (s.monthMargin / s.monthRevenue) * 100 : 0;
+  s.prevMonthMarginRate = s.prevMonthRevenue > 0 ? ((s.prevMonthRevenue - s.prevMonthCost) / s.prevMonthRevenue) * 100 : 0;
+  return s;
+}
+
+function formatDeltaMagnitude(v) {
+  const r = Math.round(v * 10) / 10;
+  if (Math.abs(r) >= 100) return String(Math.round(r));
+  return String(r);
+}
+
+/**
+ * 증감 배지 정보. unit: 'percent'(% 변화) | 'pp'(퍼센트포인트 차) | 'count'(건 차)
+ * 반환: { dir: 'up'|'down'|'flat'|'none', text: '▲ 12.5%' 등 }
+ */
+function deltaInfo(current, previous, opts) {
+  const o = opts || {};
+  const unit = o.unit || 'percent';
+  const cur = Number(current) || 0;
+  const prev = Number(previous) || 0;
+  if (prev === 0 && cur === 0) return { dir: 'none', text: '', diff: 0 };
+  if (prev === 0) return { dir: 'up', text: '▲ ' + (o.newText || '신규'), diff: null };
+  let diff, body;
+  if (unit === 'percent') {
+    diff = ((cur - prev) / prev) * 100;
+    body = formatDeltaMagnitude(Math.abs(diff)) + '%';
+  } else if (unit === 'pp') {
+    diff = cur - prev;
+    body = formatDeltaMagnitude(Math.abs(diff)) + '%p';
+  } else {
+    diff = cur - prev;
+    body = formatDeltaMagnitude(Math.abs(diff)) + '건';
+  }
+  if (Math.round(diff * 10) === 0) return { dir: 'flat', text: '–', diff: 0 };
+  return { dir: diff > 0 ? 'up' : 'down', text: (diff > 0 ? '▲ ' : '▼ ') + body, diff: diff };
+}
+
+/** 주문 항목 문자열에서 사이즈별 수량을 센다. 예: "MINI x1, S SIZE x1, 꽃가방 x1" */
+function parseSizeQuantities(rows) {
+  const out = { mini: 0, s: 0, m: 0, l: 0, xl: 0 };
+  const list = rows || [];
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    const text = String((r && (r.items || r.size)) || '');
+    if (!text) continue;
+    SIZE_TOKEN_RE.lastIndex = 0;
+    let mt;
+    while ((mt = SIZE_TOKEN_RE.exec(text)) !== null) {
+      const key = mt[1].toUpperCase();
+      const qty = mt[2] ? Math.max(0, parseInt(mt[2], 10) || 0) : 1;
+      const id = key === 'MINI' ? 'mini' : key.toLowerCase();
+      out[id] += qty;
+    }
+  }
+  return out;
+}
+
+/** 사이즈별 판매 비중(수량 기준) */
+function buildSizeBreakdown(rows) {
+  const q = parseSizeQuantities(rows);
+  let total = 0;
+  for (let i = 0; i < SIZE_KEYS.length; i++) total += q[SIZE_KEYS[i].id] || 0;
+  const items = SIZE_KEYS.map(function (k) {
+    const c = q[k.id] || 0;
+    return { id: k.id, label: k.label, count: c, share: total > 0 ? (c / total) * 100 : 0 };
+  });
+  return { total: total, items: items };
+}
+
+/** 다가오는 픽업 일정: 오늘 이후 픽업날짜별 건수 (가까운 날짜부터 limit개) */
+function buildPickupSchedule(rows, todayKst, limit) {
+  const today = String(todayKst || kstDateString(new Date()));
+  const maxDates = Math.max(1, parseInt(limit, 10) || 5);
+  const map = new Map();
+  const list = rows || [];
+  for (let i = 0; i < list.length; i++) {
+    const d = normalizeDateString(list[i] && list[i].pickupDate);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < today) continue;
+    map.set(d, (map.get(d) || 0) + 1);
+  }
+  const dates = Array.from(map.keys()).sort().slice(0, maxDates);
+  let max = 0, total = 0;
+  const items = dates.map(function (d) {
+    const c = map.get(d) || 0;
+    if (c > max) max = c;
+    total += c;
+    return { date: d, label: formatKoreanDay(d).replace(/^\d{4}-/, ''), dday: diffDaysKst(today, d), count: c };
+  });
+  return { dateCount: map.size, items: items, max: max, total: total };
+}
+
 /** 검색·상태 필터·테스트 숨김을 적용하고 최신순으로 정렬한 목록 */
 function filterAndSortOrders(rows, opts) {
   const o = opts || {};
@@ -384,6 +652,21 @@ const AdminCore = {
   computeKpis: computeKpis,
   filterAndSortOrders: filterAndSortOrders,
   buildStatusList: buildStatusList,
+  SIZE_KEYS: SIZE_KEYS,
+  addDaysKst: addDaysKst,
+  diffDaysKst: diffDaysKst,
+  rowOrderDate: rowOrderDate,
+  niceStep: niceStep,
+  chartScale: chartScale,
+  pickXLabelIndexes: pickXLabelIndexes,
+  shortMonthDay: shortMonthDay,
+  formatMonthDayKorean: formatMonthDayKorean,
+  buildDailySeries: buildDailySeries,
+  computeSummary: computeSummary,
+  deltaInfo: deltaInfo,
+  parseSizeQuantities: parseSizeQuantities,
+  buildSizeBreakdown: buildSizeBreakdown,
+  buildPickupSchedule: buildPickupSchedule,
   freshnessInfo: freshnessInfo,
   statusClassOf: statusClassOf,
   bytesToHex: bytesToHex,
@@ -412,7 +695,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       codeHash: null,
       snapshot: null,
       expandedKey: null,
-      ui: { query: '', status: '전체', showTests: false },
+      tab: 'summary',
+      visibleRows: [],
+      hiddenCount: 0,
+      todayKst: '',
+      chartLayout: null,
+      tipIndex: null,
+      ui: { query: '', status: '전체', showTests: false, range: '14' },
     };
 
     function AppError(code, message) { this.code = code; this.message = message; }
@@ -478,7 +767,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         app.expandedKey = null;
         input.value = '';
         showView('dashboard');
-        showTab('orders');
+        showTab('summary');
         renderDashboard();
       } catch (err) {
         showLoginError(err && err.code === 'invalid_code' ? '코드가 맞지 않아요' : (err && err.message) || '확인하지 못했어요.');
@@ -496,7 +785,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           app.codeHash = stored;
           app.snapshot = snapshot;
           showView('dashboard');
-          showTab('orders');
+          showTab('summary');
           renderDashboard();
           return;
         } catch (err) {
@@ -511,10 +800,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       app.codeHash = null;
       app.snapshot = null;
       app.expandedKey = null;
-      app.ui = { query: '', status: '전체', showTests: false };
+      app.ui = { query: '', status: '전체', showTests: false, range: '14' };
       const s = $('search-input'); if (s) s.value = '';
       const t = $('show-tests'); if (t) t.checked = false;
       resetPhotos();
+      hideChartTip();
       showTab('orders');
       showLoginError('');
       showView('login');
@@ -552,11 +842,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return (r.orderNo || '') + '|' + (r.orderedAt || '') + '|' + index;
     }
 
-    function setKpiValue(id, valueHtml) {
-      const el = $(id);
-      if (el) el.innerHTML = valueHtml;
-    }
-
     function renderDashboard() {
       const snap = app.snapshot || {};
       const rows = Array.isArray(snap.rows) ? snap.rows : [];
@@ -578,29 +863,23 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         staleBanner.hidden = true;
       }
 
-      $('today-line').textContent = '오늘 ' + formatKoreanDay(todayKst) + ' 기준 · 읽기 전용';
+      const todayLine = $('today-line');
+      if (todayLine) {
+        todayLine.textContent = formatKoreanDay(todayKst) + ' · '
+          + (fresh.detail ? fresh.detail.replace(/^\d{4}-/, '') : '갱신 시각 모름') + ' · 읽기 전용';
+      }
+      const ordersLine = $('orders-line');
+      if (ordersLine) ordersLine.textContent = '오늘 ' + formatKoreanDay(todayKst) + ' 기준 · 읽기 전용';
 
       /* 테스트 행 토글 적용 */
       const visible = rows.filter(function (r) { return app.ui.showTests || !r.isTest; });
       const hiddenCount = rows.length - visible.length;
+      app.visibleRows = visible;
+      app.hiddenCount = hiddenCount;
+      app.todayKst = todayKst;
 
-      /* KPI */
-      const k = computeKpis(visible, todayKst);
-      setKpiValue('kpi-total', escapeHtml(k.total.toLocaleString('ko-KR')) + '<small>건</small>');
-      setKpiValue('kpi-pending', escapeHtml(k.pending.toLocaleString('ko-KR')) + '<small>건</small>');
-      setKpiValue('kpi-today', escapeHtml(k.todayPickup.toLocaleString('ko-KR')) + '<small>건</small>');
-      setKpiValue('kpi-revenue', escapeHtml(Number(k.revenue).toLocaleString('ko-KR')) + '<small>원</small>');
-      setKpiValue('kpi-cost', escapeHtml(Number(k.cost).toLocaleString('ko-KR')) + '<small>원</small>');
-      setKpiValue('kpi-margin', escapeHtml(Number(k.margin).toLocaleString('ko-KR')) + '<small>원</small>');
-      $('kpi-total-note').textContent = '사이즈 입력 기준';
-      $('kpi-pending-note').textContent = k.pending > 0 ? '확인 필요' : '모두 확인됨';
-      $('kpi-today-note').textContent = todayKst.slice(5) + ' 기준';
-      $('kpi-margin-note').textContent = k.revenue > 0 ? '마진율 ' + ((k.margin / k.revenue) * 100).toFixed(1) + '%' : '매출 − 원가';
-      $('kpi-footnote').textContent = app.ui.showTests
-        ? '테스트·검증 행을 포함한 ' + visible.length + '건 기준이에요.'
-        : (hiddenCount > 0
-          ? '테스트·검증 행 ' + hiddenCount + '건은 빼고 계산했어요. (아래 토글을 켜면 함께 보입니다)'
-          : '테스트·검증 표시가 있는 행은 없어요.');
+      /* 요약 탭 (KPI · 차트 · 사이즈 · 픽업) */
+      renderSummary(visible, todayKst, hiddenCount);
 
       /* 상태 필터 */
       const statusList = buildStatusList(visible);
@@ -615,6 +894,261 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       /* 목록 */
       const list = filterAndSortOrders(rows, app.ui);
       renderOrders(list, rows, visible, hiddenCount);
+    }
+
+    /* ---------- 요약 탭 ---------- */
+    function kpiNumber(n) {
+      return escapeHtml((Number(n) || 0).toLocaleString('ko-KR'));
+    }
+
+    function setKpi(id, valueHtml, delta, note) {
+      const v = $(id);
+      if (v) v.innerHTML = valueHtml;
+      const d = $(id + '-delta');
+      if (d) {
+        d.className = 'delta' + (delta && delta.dir && delta.dir !== 'none' ? ' delta-' + delta.dir : '');
+        d.textContent = (delta && delta.text) || '';
+        d.hidden = !(delta && delta.text);
+      }
+      const n = $(id + '-note');
+      if (n) n.textContent = note || '';
+    }
+
+    function renderSummary(visible, todayKst, hiddenCount) {
+      const rows = visible || [];
+      const hc = hiddenCount == null ? (app.hiddenCount || 0) : hiddenCount;
+      const s = computeSummary(rows, todayKst);
+
+      setKpi('kpi-today-rev', kpiNumber(s.todayRevenue) + '<small>원</small>',
+        deltaInfo(s.todayRevenue, s.yesterdayRevenue, { unit: 'percent' }),
+        '어제 ' + formatWon(s.yesterdayRevenue));
+      setKpi('kpi-month-rev', kpiNumber(s.monthRevenue) + '<small>원</small>',
+        deltaInfo(s.monthRevenue, s.prevMonthRevenue, { unit: 'percent' }),
+        '지난달 같은 기간 ' + formatWon(s.prevMonthRevenue));
+      setKpi('kpi-orders', kpiNumber(s.totalOrders) + '<small>건</small>',
+        deltaInfo(s.monthOrders, s.prevMonthOrders, { unit: 'count' }),
+        '이번 달 ' + s.monthOrders + '건 · 오늘 ' + s.todayOrders + '건');
+      setKpi('kpi-margin-rate', escapeHtml(s.marginRate.toFixed(1)) + '<small>%</small>',
+        s.prevMonthRevenue > 0 ? deltaInfo(s.monthMarginRate, s.prevMonthMarginRate, { unit: 'pp' }) : null,
+        '수익 ' + formatWon(s.margin));
+
+      const meta = $('summary-meta');
+      if (meta) {
+        const parts = [];
+        parts.push('접수 대기 <b>' + s.pending + '건</b>');
+        parts.push('오늘 픽업 <b>' + s.todayPickup + '건</b>');
+        if (hc > 0 && !app.ui.showTests) parts.push('테스트·검증 ' + hc + '건 제외');
+        meta.innerHTML = parts.join('<span class="dot">·</span>');
+      }
+
+      const footnote = $('summary-footnote');
+      if (footnote) {
+        footnote.textContent = app.ui.showTests
+          ? '테스트·검증 행을 포함한 ' + rows.length + '건 기준이에요.'
+          : (hc > 0
+            ? '테스트·검증 행 ' + hc + '건은 빼고 계산했어요. (주문 탭의 ‘테스트·검증 행 보기’를 켜면 함께 보입니다)'
+            : '테스트·검증 표시가 있는 행은 없어요.');
+      }
+
+      renderChartSection(rows, todayKst);
+      renderSizeBars(rows);
+      renderPickupList(rows, todayKst);
+    }
+
+    function rangeLabelOf(series, range) {
+      const from = series.startDate.slice(5).replace('-', '.');
+      const to = series.endDate.slice(5).replace('-', '.');
+      return (range === 'all' ? '전체 · ' : '최근 ' + range + '일 · ') + from + ' ~ ' + to;
+    }
+
+    function renderChartSection(rows, todayKst) {
+      const range = app.ui.range || '14';
+      const series = buildDailySeries(rows, { days: range === 'all' ? 'all' : Number(range), todayKst: todayKst });
+      const lbl = $('chart-range-label');
+      if (lbl) lbl.textContent = rangeLabelOf(series, range);
+      const rv = $('ct-revenue'); if (rv) rv.textContent = formatWon(series.totalRevenue);
+      const mg = $('ct-margin'); if (mg) mg.textContent = formatWon(series.totalMargin);
+      const ct = $('ct-count'); if (ct) ct.textContent = series.totalCount + '건';
+      document.querySelectorAll('.seg-btn').forEach(function (b) {
+        const on = b.getAttribute('data-range') === range;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderRevenueChart(series, range);
+    }
+
+    function chartAriaLabel(series, range) {
+      let peak = null;
+      series.days.forEach(function (d) { if (!peak || d.revenue > peak.revenue) peak = d; });
+      let text = (range === 'all' ? '전체 기간' : '최근 ' + range + '일') + ' 일별 매출·수익 차트. '
+        + '매출 합계 ' + formatWon(series.totalRevenue) + ', 수익 합계 ' + formatWon(series.totalMargin)
+        + ', 주문 ' + series.totalCount + '건.';
+      if (peak && peak.revenue > 0) text += ' 최고 매출일은 ' + formatMonthDayKorean(peak.date) + ' ' + formatWon(peak.revenue) + '.';
+      return text;
+    }
+
+    /* 순수 SVG 차트 — 외부 라이브러리 없이 직접 그린다 */
+    function renderRevenueChart(series, range) {
+      const wrap = $('revenue-chart');
+      if (!wrap) return;
+      app.tipIndex = null;
+      const width = Math.max(280, Math.floor(wrap.clientWidth || 320));
+      const narrow = width < 460;
+      const height = narrow ? 176 : 214;
+      const days = series.days;
+      const n = days.length;
+      const padL = 56, padR = 8, padT = 12, padB = 24;
+      const plotW = Math.max(60, width - padL - padR);
+      const plotH = height - padT - padB;
+      let maxVal = 0;
+      for (let i = 0; i < n; i++) maxVal = Math.max(maxVal, days[i].revenue, days[i].margin);
+      const scale = chartScale(maxVal, 4);
+      const yOf = function (v) { return padT + plotH - (Math.max(0, Number(v) || 0) / scale.max) * plotH; };
+      const colW = plotW / Math.max(1, n);
+      const barW = Math.max(2, Math.min(26, colW * 0.56));
+
+      const parts = [];
+      parts.push('<svg viewBox="0 0 ' + width + ' ' + height + '" width="' + width + '" height="' + height + '" role="group" aria-label="' + escapeHtml(chartAriaLabel(series, range)) + '">');
+
+      /* Y 눈금 + 가로선 */
+      for (let t = 0; t < scale.ticks.length; t++) {
+        const v = scale.ticks[t];
+        const yy = yOf(v).toFixed(1);
+        parts.push('<line x1="' + padL + '" x2="' + (width - padR) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + (v === 0 ? '#E5E8EB' : '#F2F4F6') + '" stroke-width="1"/>');
+        parts.push('<text x="' + (padL - 7) + '" y="' + (Number(yy) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#98A2AB">' + escapeHtml(formatWon(v)) + '</text>');
+      }
+
+      /* 매출 막대 (연한 블루 채움) */
+      for (let i = 0; i < n; i++) {
+        const d = days[i];
+        if (d.revenue <= 0) continue;
+        const h = Math.max(1.5, (d.revenue / scale.max) * plotH);
+        const x = padL + colW * i + (colW - barW) / 2;
+        parts.push('<rect class="bar-rev" data-idx="' + i + '" x="' + x.toFixed(1) + '" y="' + (padT + plotH - h).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + Math.min(4, barW / 2).toFixed(1) + '" fill="#BFD8FF"/>');
+      }
+
+      /* 수익 라인 (진한 블루) */
+      if (n > 0) {
+        if (n > 1) {
+          const pts = days.map(function (d, i) {
+            return (padL + colW * i + colW / 2).toFixed(1) + ',' + yOf(d.margin).toFixed(1);
+          });
+          parts.push('<polyline class="line-margin" points="' + pts.join(' ') + '"/>');
+        }
+        const dotR = n > 40 ? 1.6 : (n > 20 ? 2.2 : 3);
+        for (let i = 0; i < n; i++) {
+          const d = days[i];
+          if (d.margin === 0 && d.revenue === 0 && n > 14) continue;
+          const cx = padL + colW * i + colW / 2;
+          parts.push('<circle class="dot-margin" data-idx="' + i + '" cx="' + cx.toFixed(1) + '" cy="' + yOf(d.margin).toFixed(1) + '" r="' + dotR + '"/>');
+        }
+      }
+
+      /* X 라벨 — 좁은 화면에서는 솎아 낸다 */
+      const labelIdx = pickXLabelIndexes(n, Math.max(2, Math.floor(plotW / 46)));
+      for (let k = 0; k < labelIdx.length; k++) {
+        const i = labelIdx[k];
+        const cx = padL + colW * i + colW / 2;
+        const isLast = i === n - 1;
+        parts.push('<text x="' + cx.toFixed(1) + '" y="' + (height - 7) + '" text-anchor="middle" font-size="10.5" font-weight="' + (isLast ? '700' : '500') + '" fill="' + (isLast ? '#3182F6' : '#98A2AB') + '">' + (isLast ? '오늘' : escapeHtml(shortMonthDay(days[i].date))) + '</text>');
+      }
+
+      /* 픽 영역 — 투명 사각형(탭·클릭·키보드) */
+      for (let i = 0; i < n; i++) {
+        const d = days[i];
+        const x = padL + colW * i;
+        const label = formatMonthDayKorean(d.date) + ' 매출 ' + formatWon(d.revenue) + ', 수익 ' + formatWon(d.margin) + ', 주문 ' + d.count + '건';
+        parts.push('<rect class="bar-hit" data-idx="' + i + '" x="' + x.toFixed(1) + '" y="' + padT + '" width="' + colW.toFixed(1) + '" height="' + plotH + '" fill="transparent" tabindex="0" role="button" aria-label="' + escapeHtml(label) + '"/>');
+      }
+
+      if (series.totalRevenue === 0 && series.totalMargin === 0) {
+        parts.push('<text x="' + (padL + plotW / 2).toFixed(1) + '" y="' + (padT + plotH / 2).toFixed(1) + '" text-anchor="middle" font-size="13" fill="#8B95A1">이 기간에는 주문이 없어요</text>');
+      }
+      parts.push('</svg>');
+      parts.push('<div id="chart-tip" class="chart-tip" role="status" aria-live="polite" hidden></div>');
+      wrap.innerHTML = parts.join('');
+      app.chartLayout = {
+        width: width, height: height, padL: padL, padT: padT, plotW: plotW, plotH: plotH,
+        colW: colW, yOf: yOf, days: days, scale: scale,
+      };
+    }
+
+    function hideChartTip() {
+      const tip = $('chart-tip');
+      if (tip) tip.hidden = true;
+      app.tipIndex = null;
+      const wrap = $('revenue-chart');
+      if (wrap) wrap.querySelectorAll('.is-active').forEach(function (el) { el.classList.remove('is-active'); });
+    }
+
+    function showChartTip(idx) {
+      const info = app.chartLayout;
+      const wrap = $('revenue-chart');
+      const tip = $('chart-tip');
+      if (!info || !wrap || !tip || !info.days[idx]) { hideChartTip(); return; }
+      const d = info.days[idx];
+      tip.innerHTML = '<b>' + escapeHtml(formatMonthDayKorean(d.date)) + '</b>'
+        + '<div class="tip-row"><span>매출</span><b>' + escapeHtml(formatWon(d.revenue)) + '</b></div>'
+        + '<div class="tip-row"><span>수익</span><b>' + escapeHtml(formatWon(d.margin)) + '</b></div>'
+        + '<div class="tip-row"><span>주문</span><b>' + d.count + '건</b></div>';
+      tip.hidden = false;
+      wrap.querySelectorAll('.is-active').forEach(function (el) { el.classList.remove('is-active'); });
+      const hit = wrap.querySelector('.bar-hit[data-idx="' + idx + '"]');
+      if (hit) hit.classList.add('is-active');
+      const bar = wrap.querySelector('.bar-rev[data-idx="' + idx + '"]');
+      if (bar) bar.classList.add('is-active');
+      const dot = wrap.querySelector('.dot-margin[data-idx="' + idx + '"]');
+      if (dot) dot.classList.add('is-active');
+      const cx = info.padL + info.colW * idx + info.colW / 2;
+      const yTop = Math.min(info.yOf(d.revenue), info.yOf(d.margin));
+      const tw = tip.offsetWidth || 130;
+      const th = tip.offsetHeight || 80;
+      const half = tw / 2 + 4;
+      const left = Math.max(half, Math.min(info.width - half, cx));
+      const top = Math.max(th + 4, yTop - 8);
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+      app.tipIndex = idx;
+    }
+
+    function renderSizeBars(rows) {
+      const el = $('size-bars');
+      if (!el) return;
+      const b = buildSizeBreakdown(rows);
+      const cap = $('size-total');
+      if (cap) cap.textContent = b.total > 0 ? '총 ' + b.total + '개' : '수량 기준';
+      if (b.total === 0) {
+        el.innerHTML = '<div class="empty-mini">아직 판매한 꽃다발이 없어요</div>';
+        return;
+      }
+      el.innerHTML = b.items.map(function (it) {
+        const pct = Math.max(0, Math.min(100, it.share));
+        const w = it.count > 0 ? Math.max(4, pct) : 0;
+        return '<div class="size-row">'
+          + '<span class="size-name">' + escapeHtml(it.label) + '</span>'
+          + '<span class="size-track"><span class="size-fill" style="width:' + w.toFixed(1) + '%"></span></span>'
+          + '<span class="size-val"><b>' + it.count + '개</b> · ' + Math.round(pct) + '%</span>'
+          + '</div>';
+      }).join('');
+    }
+
+    function renderPickupList(rows, todayKst) {
+      const el = $('pickup-schedule');
+      if (!el) return;
+      const sch = buildPickupSchedule(rows, todayKst, 5);
+      if (!sch.items.length) {
+        el.innerHTML = '<div class="empty-mini">다가오는 픽업이 없어요</div>';
+        return;
+      }
+      el.innerHTML = sch.items.map(function (it) {
+        const w = sch.max > 0 ? Math.max(8, Math.round((it.count / sch.max) * 100)) : 0;
+        const rel = it.dday === 0 ? '오늘' : (it.dday === 1 ? '내일' : 'D-' + it.dday);
+        return '<div class="pickup-row">'
+          + '<span class="pickup-date">' + escapeHtml(it.label) + '<em>' + escapeHtml(rel) + '</em></span>'
+          + '<span class="pickup-track"><span class="pickup-fill" style="width:' + w + '%"></span></span>'
+          + '<span class="pickup-count">' + it.count + '건</span>'
+          + '</div>';
+      }).join('');
     }
 
     function renderOrders(list, allRows, visibleRows, hiddenCount) {
@@ -929,14 +1463,26 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function showTab(name) {
-      const isOrders = name !== 'photos';
-      $('panel-orders').hidden = !isOrders;
-      $('panel-photos').hidden = isOrders;
-      $('tab-orders').classList.toggle('is-active', isOrders);
-      $('tab-photos').classList.toggle('is-active', !isOrders);
-      $('tab-orders').setAttribute('aria-selected', isOrders ? 'true' : 'false');
-      $('tab-photos').setAttribute('aria-selected', isOrders ? 'false' : 'true');
-      if (!isOrders) loadPhotos();
+      const tab = (name === 'orders' || name === 'photos') ? name : 'summary';
+      const changed = app.tab !== tab;
+      const panels = { summary: 'panel-summary', orders: 'panel-orders', photos: 'panel-photos' };
+      const tabs = { summary: 'tab-summary', orders: 'tab-orders', photos: 'tab-photos' };
+      Object.keys(panels).forEach(function (k) {
+        const on = k === tab;
+        const p = $(panels[k]);
+        const t = $(tabs[k]);
+        if (p) p.hidden = !on;
+        if (t) {
+          t.classList.toggle('is-active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        }
+      });
+      app.tab = tab;
+      hideChartTip();
+      if (tab === 'photos') loadPhotos();
+      if (tab === 'summary' && changed && app.snapshot) {
+        renderSummary(app.visibleRows || [], app.todayKst || kstDateString(new Date()), app.hiddenCount || 0);
+      }
     }
 
     /* ---------- 이벤트 연결 ---------- */
@@ -944,8 +1490,56 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       $('code-form').addEventListener('submit', handleCodeSubmit);
       $('leave-btn').addEventListener('click', handleLeave);
       $('refresh-btn').addEventListener('click', handleRefresh);
+      $('tab-summary').addEventListener('click', function () { showTab('summary'); });
       $('tab-orders').addEventListener('click', function () { showTab('orders'); });
       $('tab-photos').addEventListener('click', function () { showTab('photos'); });
+
+      /* 기간 선택 세그먼트 (7일 / 14일 / 30일 / 전체) */
+      document.querySelectorAll('.seg-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const range = btn.getAttribute('data-range') || '14';
+          if (app.ui.range === range) return;
+          app.ui.range = range;
+          if (!app.snapshot) return;
+          renderChartSection(app.visibleRows || [], app.todayKst || kstDateString(new Date()));
+        });
+      });
+
+      /* 차트 툴팁: 탭·클릭 또는 키보드(Enter/Space)로 그 날 숫자 보기 */
+      const chartWrap = $('revenue-chart');
+      chartWrap.addEventListener('click', function (ev) {
+        const hit = ev.target && ev.target.closest ? ev.target.closest('.bar-hit') : null;
+        if (!hit) { hideChartTip(); return; }
+        showChartTip(Number(hit.getAttribute('data-idx')));
+      });
+      chartWrap.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+        const hit = ev.target && ev.target.closest ? ev.target.closest('.bar-hit') : null;
+        if (!hit) return;
+        ev.preventDefault();
+        showChartTip(Number(hit.getAttribute('data-idx')));
+      });
+      chartWrap.addEventListener('focusin', function (ev) {
+        const hit = ev.target && ev.target.closest ? ev.target.closest('.bar-hit') : null;
+        if (hit) showChartTip(Number(hit.getAttribute('data-idx')));
+      });
+      document.addEventListener('click', function (ev) {
+        if (app.tipIndex == null) return;
+        const wrap = $('revenue-chart');
+        if (wrap && ev.target && wrap.contains(ev.target)) return;
+        hideChartTip();
+      });
+
+      /* 창 폭이 바뀌면 차트를 다시 그린다(픽셀 폭에 맞춰 라벨 솎아내기) */
+      let resizeTimer = null;
+      window.addEventListener('resize', function () {
+        if (!app.snapshot) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          if (app.tab === 'summary') renderChartSection(app.visibleRows || [], app.todayKst || kstDateString(new Date()));
+          else hideChartTip();
+        }, 160);
+      });
 
       const groupsEl = $('photo-groups');
       groupsEl.addEventListener('change', function (ev) {
