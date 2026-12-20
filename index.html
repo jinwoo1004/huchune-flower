@@ -235,6 +235,9 @@
   .check{width:66px;height:66px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;margin:0 auto 18px}
   .check svg{width:32px;height:32px;display:block}
   .check svg path{stroke-dasharray:26;stroke-dashoffset:26}
+  .done-overlay .check{width:72px;height:72px;box-shadow:0 10px 24px rgba(49,130,246,.22)}
+  .done-overlay .check svg{width:36px;height:36px}
+  .done-overlay .check svg path{stroke-width:2.8;stroke-dasharray:26;stroke-dashoffset:26}
   .done-overlay.open .check{animation:checkPop .5s cubic-bezier(.2,1.5,.4,1) both}
   .done-overlay.open .check svg path{animation:checkDraw .32s .18s ease-out both}
   @keyframes checkPop{0%{transform:scale(.2);opacity:0}55%{transform:scale(1.14);opacity:1}100%{transform:scale(1)}}
@@ -242,6 +245,8 @@
   .done-overlay h3{font-size:22px;font-weight:800;letter-spacing:-.7px;margin:0 0 6px}
   .done-sub{font-size:14.5px;color:var(--sub);letter-spacing:-.2px;margin:0 0 16px;line-height:1.5}
   .done-in .rcpt{margin:0 0 18px}
+  #doneLater{margin-top:6px}
+  #donePay:disabled{opacity:.7}
   .big{display:block;width:100%;height:58px;font-size:17px;font-weight:700;letter-spacing:-.3px;border:none;border-radius:16px;cursor:pointer;transition:background .15s,transform .1s}
   .big:active{transform:scale(.985)}
   .reviewbtn{
@@ -600,7 +605,8 @@
       <a class="cd-fallback" id="cdFallback" href="#" hidden>토스가 자동으로 안 열렸다면 여기 누르기</a>
     </div>
     <div class="rcpt" id="doneSummary"></div>
-    <button type="button" class="primary big" id="doneClose">확인</button>
+    <button type="button" class="primary big" id="donePay">0원 결제하기</button>
+    <button type="button" class="linkbtn" id="doneLater">결제는 나중에 할게요</button>
   </div>
 </div>
 
@@ -1673,6 +1679,8 @@ function startTossCountdown(amount){
   if (amt < 1) return;
   tossCdAmount = amt;
   var url = tossSendUrl(amt);
+  var payBtn = $('donePay');
+  if (payBtn) payBtn.textContent = won(amt) + ' 결제하기';
   $('cdAmount').textContent = won(amt);
   $('cdAccountNo').textContent = maskAccountNo(BANK_INFO.accountNo);
   $('cdHolder').textContent = '예금주 ' + maskHolder(BANK_INFO.holder);
@@ -1711,14 +1719,26 @@ function finishTossCountdown(){
   var amt = tossCdAmount;
   if (amt < 1) return;
   tossCdAmount = 0;
+  if (tossCdTimer){ clearTimeout(tossCdTimer); tossCdTimer = 0; }
   var url = tossSendUrl(amt);
+  var ring = $('cdRing');
+  if (ring) ring.classList.remove('run');
   var num = $('cdNum');
-  if (num){ num.textContent = '→'; num.classList.add('go'); }
+  if (num){ num.textContent = '✓'; num.classList.add('go'); }
   $('cdMsg').textContent = '토스 송금 화면을 여는 중이에요';
   var fb = $('cdFallback');
   if (fb){ fb.setAttribute('href', url); fb.hidden = false; }
   /* 자동으로 토스 앱 열기 (iOS/Android 모두 커스텀 스킴 시도) */
   window.location.href = url;
+}
+/* {금액}원 결제하기 버튼: 대기 없이 바로 토스 송금으로 연결 */
+function payTossNow(){
+  var amt = tossCdAmount;
+  if (!(amt >= 1)) amt = Math.max(0, Math.round(Number(totalPrice()) || 0));
+  if (amt < 1) return;
+  if (tossCdTimer){ clearTimeout(tossCdTimer); tossCdTimer = 0; }
+  tossCdAmount = amt;
+  finishTossCountdown();
 }
 
 function openDone(){
@@ -1830,7 +1850,8 @@ function sendOrder(btnId, statusId, restoreText, failMsg){
 $('sendOrder').addEventListener('click', function(){
   sendOrder('sendOrder', 'status', '주문 보내기', '전송이 잘 안 됐어요. 아래 전체 선택으로 주문서를 복사해 카톡이나 문자로 보내 주세요.');
 });
-$('doneClose').addEventListener('click', function(){
+$('donePay').addEventListener('click', payTossNow);
+$('doneLater').addEventListener('click', function(){
   openFinish();
 });
 $('finishReview').addEventListener('click', function(){
