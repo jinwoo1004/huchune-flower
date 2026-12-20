@@ -222,39 +222,6 @@
   .primary:disabled{background:#D1D6DB;color:#FFFFFF}
   .status{font-size:13px;color:var(--accent);margin-top:8px;min-height:18px;letter-spacing:-.2px}
 
-  /* 입금(토스 송금) 안내 시트 */
-  .pay-sheet-in{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
-  .pay-rcpt{padding:14px 16px 12px;margin:0 0 12px}
-  .pay-rcpt .rcpt-row{padding:2px 0;font-size:13.5px}
-  .pay-rcpt .rcpt-info-row{padding:2px 0;font-size:13px}
-  .pay-rcpt .rcpt-sep{margin:6px 0}
-  .pay-amount-box{text-align:center;margin:2px 0 12px}
-  .pay-amount-label{display:block;font-size:13px;font-weight:600;color:var(--sub);letter-spacing:-.2px}
-  .pay-amount{display:block;margin-top:2px;font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.2;color:var(--accent);font-variant-numeric:tabular-nums}
-  .pay-account{display:flex;align-items:center;background:var(--fill);border-radius:16px;padding:14px 16px;margin:0 0 10px}
-  .pay-account-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-  .pay-account-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
-  .pay-bank{font-size:14px;font-weight:700;color:#4E5968;letter-spacing:-.2px}
-  .pay-acct{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-  .pay-holder{font-size:13px;font-weight:600;color:var(--sub);letter-spacing:-.2px}
-  .toss-send-btn{
-    display:flex;align-items:center;justify-content:center;width:100%;height:54px;border-radius:16px;
-    background:var(--accent);color:#fff;font-family:inherit;font-size:16.5px;font-weight:700;letter-spacing:-.3px;
-    text-decoration:none;cursor:pointer;transition:background .15s,transform .1s;-webkit-tap-highlight-color:transparent;
-  }
-  .toss-send-btn:active{background:var(--accent-deep);transform:scale(.985)}
-  .pay-note{margin:9px 2px 10px;font-size:12.5px;line-height:1.45;color:var(--sub);letter-spacing:-.2px;text-align:center}
-  .pay-confirm{
-    width:100%;height:54px;border:none;border-radius:16px;background:var(--ink);color:#fff;
-    font-family:inherit;font-size:16.5px;font-weight:700;letter-spacing:-.3px;cursor:pointer;transition:background .15s,transform .1s;
-  }
-  .pay-confirm:active:not(:disabled){background:#333D4B;transform:scale(.985)}
-  .pay-confirm:disabled{background:#D1D6DB;color:#fff;cursor:default}
-  .pay-actions{margin-top:8px}
-  .pay-actions button{height:48px;font-size:15px}
-  .pay-fallback{margin:8px auto 0}
-  .pay-status{text-align:center;min-height:18px;margin-top:8px}
-
   /* 완료 화면 (전체 흰 화면 + 색종이) */
   .done-overlay{position:fixed;inset:0;z-index:30;background:#fff;display:none;overflow-y:auto}
   .done-overlay.open{display:block;animation:doneIn .3s cubic-bezier(.22,.8,.3,1) both}
@@ -273,8 +240,8 @@
   @keyframes checkPop{0%{transform:scale(.2);opacity:0}55%{transform:scale(1.14);opacity:1}100%{transform:scale(1)}}
   @keyframes checkDraw{to{stroke-dashoffset:0}}
   .done-overlay h3{font-size:22px;font-weight:800;letter-spacing:-.7px;margin:0 0 6px}
-  .done-sub{font-size:14.5px;color:var(--sub);letter-spacing:-.2px;margin:0 0 22px;line-height:1.5}
-  .done-in .rcpt{margin:0 0 20px}
+  .done-sub{font-size:14.5px;color:var(--sub);letter-spacing:-.2px;margin:0 0 16px;line-height:1.5}
+  .done-in .rcpt{margin:0 0 18px}
   .big{display:block;width:100%;height:58px;font-size:17px;font-weight:700;letter-spacing:-.3px;border:none;border-radius:16px;cursor:pointer;transition:background .15s,transform .1s}
   .big:active{transform:scale(.985)}
   .reviewbtn{
@@ -289,6 +256,33 @@
   .linkbtn{display:block;margin:10px auto 0;border:none;background:none;padding:6px 10px;font-size:13.5px;font-weight:500;color:var(--sub);letter-spacing:-.2px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .linkbtn:active{color:var(--ink)}
   .done-in .status{text-align:center}
+
+  /* 주문 완료: 3초 원형 카운트다운 → 토스 송금 자동 전환 */
+  .toss-go{margin:0 0 16px}
+  .cd-ring{position:relative;width:96px;height:96px;margin:0 auto 12px}
+  .cd-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+  .cd-ring circle{fill:none;stroke-width:8}
+  .cd-track{stroke:#E8F3FF}
+  .cd-bar{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:276.46;stroke-dashoffset:0}
+  .cd-ring.run .cd-bar{animation:cdDrain 3s linear forwards}
+  @keyframes cdDrain{from{stroke-dashoffset:0}to{stroke-dashoffset:276.46}}
+  .cd-num{
+    position:absolute;inset:0;display:grid;place-items:center;
+    font-size:38px;font-weight:800;line-height:1;letter-spacing:-1px;color:var(--accent);font-variant-numeric:tabular-nums;
+  }
+  .cd-num.go{font-size:28px}
+  .cd-msg{margin:0;font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.3px;line-height:1.4}
+  .cd-amt{margin:2px 0 0;font-size:22px;font-weight:800;color:var(--accent);letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .cd-acct{margin:8px 0 0;font-size:12.5px;font-weight:600;color:var(--sub);letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+  .cd-acct b{font-weight:800;color:#4E5968}
+  .cd-acct .cd-holder{margin-left:6px}
+  .cd-fallback{
+    display:inline-block;margin:8px auto 0;padding:8px 12px;border-radius:10px;
+    font-size:13px;font-weight:600;color:var(--sub);letter-spacing:-.2px;
+    text-decoration:underline;text-underline-offset:3px;-webkit-tap-highlight-color:transparent;
+  }
+  .cd-fallback:active{color:var(--ink);background:var(--fill)}
+  .cd-fallback[hidden]{display:none}
 
   /* 홈 화면 (브랜드 + 공개 후기 + 주문하기) */
   #homeView{display:none}
@@ -495,7 +489,7 @@
 
   @media (prefers-reduced-motion: reduce){
     .stepview,.sheet.open,.sheet-in,.done-overlay.open,.review-overlay.open,.finish-overlay.open{animation:none}
-    .done-overlay.open .check,.done-overlay.open .check svg path,.review-overlay.done .review-done .check,.review-overlay.done .review-done .check svg path,.finish-overlay.open .check,.finish-overlay.open .check svg path,.finish-overlay.open .finish-head,.finish-overlay.open .choice,.finish-overlay.open .finish-close{animation:none}
+    .done-overlay.open .check,.done-overlay.open .check svg path,.review-overlay.done .review-done .check,.review-overlay.done .review-done .check svg path,.finish-overlay.open .check,.finish-overlay.open .check svg path,.finish-overlay.open .finish-head,.finish-overlay.open .choice,.finish-overlay.open .finish-close,.cd-ring.run .cd-bar{animation:none}
     .check svg path{stroke-dashoffset:0}
     .qty.bump,.star.pop svg{animation:none}
     .prog i b,.order-toggle .chev,.star{transition:none}
@@ -558,34 +552,6 @@
   </div>
 </div>
 
-<div class="sheet" id="paySheet" role="dialog" aria-modal="true" aria-labelledby="payTitle">
-  <div class="sheet-in pay-sheet-in">
-    <div class="grab" aria-hidden="true"></div>
-    <h3 id="payTitle">입금 안내</h3>
-    <p>아래 버튼으로 토스에서 바로 보내 주세요.</p>
-    <div class="rcpt pay-rcpt" id="paySummary"></div>
-    <div class="pay-amount-box">
-      <span class="pay-amount-label">입금할 금액</span>
-      <strong class="pay-amount" id="payAmount">0원</strong>
-    </div>
-    <div class="pay-account">
-      <div class="pay-account-main">
-        <span class="pay-account-line"><span class="pay-bank" id="payBank">국민은행</span><strong class="pay-acct" id="payAccountNo">2712******8649</strong></span>
-        <span class="pay-holder" id="payHolder">예금주 이*우</span>
-      </div>
-    </div>
-    <a class="toss-send-btn" id="tossSendBtn" href="supertoss://send?bank=%EA%B5%AD%EB%AF%BC%EC%9D%80%ED%96%89&amp;accountNo=27120204188649&amp;amount=0">토스로 0원 보내기</a>
-    <p class="pay-note">토스로 보낸 뒤 <b>입금했어요 · 주문 완료하기</b>를 눌러 주문을 마무리해 주세요.</p>
-    <button type="button" class="pay-confirm" id="payConfirm">입금했어요 · 주문 완료하기</button>
-    <div class="status pay-status" id="payStatus"></div>
-    <button type="button" class="linkbtn pay-fallback" id="payFallback" hidden>주문서 텍스트로 복사하기</button>
-    <div class="sheet-actions pay-actions">
-      <button type="button" class="ghost" id="payPrev">이전</button>
-      <button type="button" class="ghost" id="payClose">닫기</button>
-    </div>
-  </div>
-</div>
-
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="sheet-in">
     <div class="grab" aria-hidden="true"></div>
@@ -623,6 +589,16 @@
     <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <h3 id="doneTitle">주문이 접수됐어요</h3>
     <p class="done-sub">주문 내용을 확인한 뒤 연락드릴게요.</p>
+    <div class="toss-go" id="tossGo">
+      <div class="cd-ring" id="cdRing" aria-hidden="true">
+        <svg viewBox="0 0 100 100"><circle class="cd-track" cx="50" cy="50" r="44"/><circle class="cd-bar" id="cdBar" cx="50" cy="50" r="44"/></svg>
+        <span class="cd-num" id="cdNum">3</span>
+      </div>
+      <p class="cd-msg" id="cdMsg" role="status">잠시 후 토스 송금 화면으로 이동해요</p>
+      <p class="cd-amt" id="cdAmount">0원</p>
+      <p class="cd-acct"><span>국민은행</span> <b id="cdAccountNo">2712******8649</b><span class="cd-holder" id="cdHolder">예금주 이*우</span></p>
+      <a class="cd-fallback" id="cdFallback" href="#" hidden>토스가 자동으로 안 열렸다면 여기 누르기</a>
+    </div>
     <div class="rcpt" id="doneSummary"></div>
     <button type="button" class="primary big" id="doneClose">확인</button>
   </div>
@@ -1394,16 +1370,6 @@ function receiptHTML(withWho){
   h += '<div class="rcpt-row total"><span>총 주문금액</span><b>' + won(totalPrice()) + '</b></div>';
   return h;
 }
-function paySummaryHTML(){
-  var pt = pickupText();
-  var h = '<div class="rcpt-head"><span>주문 요약</span><small>' + totalQty() + '개</small></div>' + itemsHTML();
-  h += '<div class="rcpt-sep"></div>';
-  h += '<div class="rcpt-info-row"><span>픽업</span><b' + (pt ? '' : ' class="muted"') + '>' + esc(pt || '미선택') + '</b></div>';
-  if (state.nick.trim()) h += '<div class="rcpt-info-row"><span>닉네임</span><b>' + esc(state.nick.trim()) + '</b></div>';
-  if (state.card.trim()) h += '<div class="rcpt-info-row"><span>카드 문구</span><b>' + esc(state.card.trim()) + '</b></div>';
-  if (state.memo.trim()) h += '<div class="rcpt-info-row"><span>요청 사항</span><b>' + esc(state.memo.trim()) + '</b></div>';
-  return h;
-}
 function draw(){
   var st = STEPS[state.step];
   var segs = document.querySelectorAll('#prog i');
@@ -1531,7 +1497,8 @@ $('next').addEventListener('click', function(){
     window.scrollTo(0, 0);
     return;
   }
-  openPaySheet();
+  /* 4단계 주문하기: 입금 시트 없이 바로 주문 접수(Google Form POST) → 완료 화면 */
+  sendOrder('next', 'status', '주문하기', '전송이 잘 안 됐어요. 아래 전체 선택으로 주문서를 복사해 카톡이나 문자로 보내 주세요.');
 });
 
 $('prev').addEventListener('click', function(){
@@ -1570,37 +1537,10 @@ function buildOrder(){
   return L.join('\n');
 }
 
-function openPaySheet(){
-  if (totalQty() < 1) return;
-  stopConfetti();
-  $('doneSheet').classList.remove('open');
-  $('sheet').classList.remove('open');
-  var amt = totalPrice();
-  $('paySummary').innerHTML = paySummaryHTML();
-  $('payAmount').textContent = won(amt);
-  $('payBank').textContent = BANK_INFO.bank;
-  $('payAccountNo').textContent = maskAccountNo(BANK_INFO.accountNo);
-  $('payHolder').textContent = '예금주 ' + maskHolder(BANK_INFO.holder);
-  var link = $('tossSendBtn');
-  link.setAttribute('href', tossSendUrl(amt));
-  link.textContent = '토스로 ' + won(amt) + ' 보내기';
-  $('payStatus').textContent = '';
-  $('payFallback').hidden = true;
-  var btn = $('payConfirm');
-  btn.disabled = false;
-  btn.textContent = '입금했어요 · 주문 완료하기';
-  $('paySheet').classList.add('open');
-  document.documentElement.classList.add('locked');
-}
-function closePaySheet(){
-  $('paySheet').classList.remove('open');
-  if (!$('sheet').classList.contains('open') && !$('doneSheet').classList.contains('open') && !$('finishSheet').classList.contains('open') && !$('reviewSheet').classList.contains('open')){
-    document.documentElement.classList.remove('locked');
-  }
-}
 function openSheet(){
   if (totalQty() < 1) return;
   stopConfetti();
+  stopTossCountdown();
   $('doneSheet').classList.remove('open');
   $('orderText').value = buildOrder();
   $('sheetSummary').innerHTML = receiptHTML(true);
@@ -1618,22 +1558,11 @@ function selectOrderText(){
 }
 $('closeSheet').addEventListener('click', function(){
   $('sheet').classList.remove('open');
-  if (!$('paySheet').classList.contains('open') && !$('doneSheet').classList.contains('open') && !$('finishSheet').classList.contains('open') && !$('reviewSheet').classList.contains('open')){
+  if (!$('doneSheet').classList.contains('open') && !$('finishSheet').classList.contains('open') && !$('reviewSheet').classList.contains('open')){
     document.documentElement.classList.remove('locked');
   }
 });
 $('selectAll').addEventListener('click', selectOrderText);
-
-$('payFallback').addEventListener('click', openSheet);
-$('payPrev').addEventListener('click', function(){
-  closePaySheet();
-  if (state.step > 0){
-    state.step--;
-    draw();
-    window.scrollTo(0, 0);
-  }
-});
-$('payClose').addEventListener('click', closePaySheet);
 
 /* 완료 화면 색종이 (외부 라이브러리 없음) */
 var confettiRAF = 0, confettiTimer = 0;
@@ -1729,19 +1658,86 @@ function launchConfetti(){
   confettiRAF = requestAnimationFrame(frame);
 }
 
+/* 주문 완료 화면: 원형 3초 카운트다운 뒤 토스 송금으로 자동 전환 */
+var TOSS_SEND_MS = 3000;
+var tossCdTimer = 0, tossCdAmount = 0;
+function stopTossCountdown(){
+  if (tossCdTimer){ clearTimeout(tossCdTimer); tossCdTimer = 0; }
+  tossCdAmount = 0;
+  var ring = $('cdRing');
+  if (ring) ring.classList.remove('run');
+}
+function startTossCountdown(amount){
+  stopTossCountdown();
+  var amt = Math.max(0, Math.round(Number(amount) || 0));
+  if (amt < 1) return;
+  tossCdAmount = amt;
+  var url = tossSendUrl(amt);
+  $('cdAmount').textContent = won(amt);
+  $('cdAccountNo').textContent = maskAccountNo(BANK_INFO.accountNo);
+  $('cdHolder').textContent = '예금주 ' + maskHolder(BANK_INFO.holder);
+  $('cdMsg').textContent = '잠시 후 토스 송금 화면으로 이동해요';
+  var num = $('cdNum');
+  num.textContent = '3';
+  num.classList.remove('go');
+  var fb = $('cdFallback');
+  fb.hidden = true;
+  fb.setAttribute('href', url);
+  var ring = $('cdRing');
+  ring.classList.remove('run');
+  var bar = $('cdBar');
+  if (bar && bar.style) bar.style.strokeDashoffset = '0';
+  void ring.offsetWidth;
+  ring.classList.add('run');
+  var startedAt = Date.now();
+  var lastShown = 3;
+  function tick(){
+    var left = TOSS_SEND_MS - (Date.now() - startedAt);
+    if (left <= 0){
+      tossCdTimer = 0;
+      finishTossCountdown();
+      return;
+    }
+    var sec = Math.ceil(left / 1000);
+    if (sec !== lastShown){
+      lastShown = sec;
+      num.textContent = String(sec);
+    }
+    tossCdTimer = setTimeout(tick, 100);
+  }
+  tossCdTimer = setTimeout(tick, 100);
+}
+function finishTossCountdown(){
+  var amt = tossCdAmount;
+  if (amt < 1) return;
+  tossCdAmount = 0;
+  var url = tossSendUrl(amt);
+  var num = $('cdNum');
+  if (num){ num.textContent = '→'; num.classList.add('go'); }
+  $('cdMsg').textContent = '토스 송금 화면을 여는 중이에요';
+  var fb = $('cdFallback');
+  if (fb){ fb.setAttribute('href', url); fb.hidden = false; }
+  /* 자동으로 토스 앱 열기 (iOS/Android 모두 커스텀 스킴 시도) */
+  window.location.href = url;
+}
+
 function openDone(){
+  stopConfetti();
+  stopTossCountdown();
   $('doneSummary').innerHTML = receiptHTML(true);
   var ds = $('doneSheet');
   ds.classList.remove('open');
   void ds.offsetWidth;
   ds.classList.add('open');
   document.documentElement.classList.add('locked');
-  stopConfetti();
+  ds.scrollTop = 0;
   confettiTimer = setTimeout(launchConfetti, 140);
+  startTossCountdown(totalPrice());
 }
 
 function openFinish(){
   stopConfetti();
+  stopTossCountdown();
   $('doneSheet').classList.remove('open');
   var fs = $('finishSheet');
   fs.classList.remove('open');
@@ -1753,6 +1749,7 @@ function openFinish(){
 
 function resetOrder(){
   stopConfetti();
+  stopTossCountdown();
   allItems().forEach(function(it){
     state.qty[it.id] = 0;
     try { localStorage.removeItem('qty_' + it.id); } catch(e){}
@@ -1780,7 +1777,6 @@ function resetOrder(){
   $('reviewDoneView').hidden = true;
   $('doneSheet').classList.remove('open');
   $('finishSheet').classList.remove('open');
-  $('paySheet').classList.remove('open');
   $('sheet').classList.remove('open');
   $('quitSheet').classList.remove('open');
   document.documentElement.classList.remove('locked');
@@ -1813,23 +1809,24 @@ function sendOrder(btnId, statusId, restoreText, failMsg){
   fetch(FORM_URL, { method:'POST', mode:'no-cors', body: params })
     .then(function(){
       orderSending = false;
-      $('paySheet').classList.remove('open');
       $('sheet').classList.remove('open');
-      $('payStatus').textContent = '';
       $('status').textContent = '';
+      if (btnId === 'next') refresh();
       openDone();
     })
     .catch(function(){
       orderSending = false;
       btn.disabled = false;
       btn.textContent = restoreText;
+      if (btnId === 'next'){
+        /* 주문 접수 실패: 주문서 텍스트 복사용 시트(#sheet)로 대체 안내 */
+        openSheet();
+        $('status').textContent = failMsg || '전송이 잘 안 됐어요. 잠시 후 다시 시도해 주세요.';
+        return;
+      }
       statusEl.textContent = failMsg || '전송이 잘 안 됐어요. 잠시 후 다시 시도해 주세요.';
-      if (btnId === 'payConfirm') $('payFallback').hidden = false;
     });
 }
-$('payConfirm').addEventListener('click', function(){
-  sendOrder('payConfirm', 'payStatus', '입금했어요 · 주문 완료하기', '전송이 잘 안 됐어요. 다시 시도하거나 주문서를 복사해 카톡·문자로 보내 주세요.');
-});
 $('sendOrder').addEventListener('click', function(){
   sendOrder('sendOrder', 'status', '주문 보내기', '전송이 잘 안 됐어요. 아래 전체 선택으로 주문서를 복사해 카톡이나 문자로 보내 주세요.');
 });
@@ -1849,7 +1846,7 @@ function hasOrderInput(){
 }
 function closeQuitSheet(){
   $('quitSheet').classList.remove('open');
-  if (!$('paySheet').classList.contains('open') && !$('sheet').classList.contains('open') && !$('doneSheet').classList.contains('open') && !$('finishSheet').classList.contains('open') && !$('reviewSheet').classList.contains('open')){
+  if (!$('sheet').classList.contains('open') && !$('doneSheet').classList.contains('open') && !$('finishSheet').classList.contains('open') && !$('reviewSheet').classList.contains('open')){
     document.documentElement.classList.remove('locked');
   }
 }
@@ -2005,7 +2002,7 @@ function closeReview(){
   if (!ov || !ov.classList.contains('open')) return;
   ov.classList.remove('open');
   ov.classList.remove('done');
-  if (!$('paySheet').classList.contains('open') && !$('doneSheet').classList.contains('open') && !$('finishSheet').classList.contains('open') && !$('sheet').classList.contains('open')){
+  if (!$('doneSheet').classList.contains('open') && !$('finishSheet').classList.contains('open') && !$('sheet').classList.contains('open')){
     document.documentElement.classList.remove('locked');
   }
 }
@@ -2175,8 +2172,12 @@ function goHome(){
   else location.hash = '#home';
 }
 window.addEventListener('hashchange', function(){
+  stopTossCountdown();
   showView(location.hash === '#order' ? 'order' : 'home');
 });
+/* 페이지 이탈·닫기 시 예약된 토스 자동 전환이 나중에 실행되지 않도록 해제 */
+window.addEventListener('pagehide', stopTossCountdown);
+window.addEventListener('beforeunload', stopTossCountdown);
 $('homeOrder').addEventListener('click', goOrder);
 $('homeReviewWrite').addEventListener('click', function(){ openReview({ fromOrder: false }); });
 $('homeReviewWriteBottom').addEventListener('click', function(){ openReview({ fromOrder: false }); });
