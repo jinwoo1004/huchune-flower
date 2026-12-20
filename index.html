@@ -25,6 +25,7 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100%}
+  html.locked,html.locked body{overflow:hidden}
   body{overflow-x:hidden}
   body{
     background:var(--bg);color:var(--ink);
@@ -136,7 +137,7 @@
     cursor:pointer;transition:background .15s,transform .1s;
   }
   .pico-btn svg{width:16px;height:16px;display:block}
-  .pico-btn .pico-txt{font-size:9.5px;font-weight:700;letter-spacing:-.1px;line-height:1;color:var(--accent-deep)}
+  .pico-btn .pico-txt{font-size:10px;font-weight:700;letter-spacing:-.1px;line-height:1;color:var(--accent-deep)}
   .pico-btn:active{background:#DCEEE4;transform:scale(.95)}
   .pico-plain{
     position:relative;flex:0 0 auto;width:44px;height:44px;border-radius:13px;overflow:hidden;
@@ -250,7 +251,14 @@
   .done-in .rcpt{margin:0 0 22px}
   .big{display:block;width:100%;height:56px;font-family:inherit;font-size:17px;font-weight:700;letter-spacing:-.3px;border:none;border-radius:16px;cursor:pointer;transition:background .15s,transform .1s}
   .big:active{transform:scale(.98)}
-  .linkbtn{display:block;margin:12px auto 0;border:none;background:none;padding:6px 10px;font-family:inherit;font-size:14px;font-weight:600;color:var(--sub);letter-spacing:-.2px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .reviewbtn{
+    display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:50px;margin-top:10px;
+    border-radius:14px;background:var(--accent-weak);color:var(--accent-deep);
+    font-size:15.5px;font-weight:700;letter-spacing:-.3px;text-decoration:none;
+    box-shadow:inset 0 0 0 1px var(--accent-line);transition:background .15s,transform .1s;
+  }
+  .reviewbtn:active{background:#DCEEE4;transform:scale(.98)}
+  .linkbtn{display:block;margin:8px auto 0;border:none;background:none;padding:6px 10px;font-family:inherit;font-size:14px;font-weight:600;color:var(--sub);letter-spacing:-.2px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .linkbtn:active{color:var(--ink)}
   .done-in .status{text-align:center}
 
@@ -327,6 +335,7 @@
     <p class="done-sub">주문 내용을 확인한 뒤 연락드릴게요.</p>
     <div class="rcpt" id="doneSummary"></div>
     <button type="button" class="primary big" id="doneClose">확인</button>
+    <a class="reviewbtn" id="reviewLink" href="https://docs.google.com/forms/d/e/1FAIpQLScq3uyXtS8MMaWNkl9Y_M0j5YHoK1sFBAmDWQWbBySbQXWE6Q/viewform" target="_blank" rel="noopener">꽃 받으신 뒤 후기 남겨 주세요</a>
     <button type="button" class="linkbtn" id="doneCopy">주문서 복사</button>
     <div class="status" id="doneStatus"></div>
   </div>
@@ -849,6 +858,7 @@ function openSheet(){
   $('sendOrder').disabled = false;
   $('sendOrder').textContent = '주문 보내기';
   $('sheet').classList.add('open');
+  document.documentElement.classList.add('locked');
 }
 function selectOrderText(){
   var ta = $('orderText');
@@ -856,7 +866,10 @@ function selectOrderText(){
   try { ta.setSelectionRange(0, ta.value.length); } catch(e){}
   $('status').textContent = '전체 선택했어요. 길게 눌러 복사한 뒤 보내 주세요.';
 }
-$('closeSheet').addEventListener('click', function(){ $('sheet').classList.remove('open'); });
+$('closeSheet').addEventListener('click', function(){
+  $('sheet').classList.remove('open');
+  if (!$('doneSheet').classList.contains('open')) document.documentElement.classList.remove('locked');
+});
 $('selectAll').addEventListener('click', selectOrderText);
 
 /* 완료 화면 색종이 (외부 라이브러리 없음) */
@@ -960,6 +973,7 @@ function openDone(){
   ds.classList.remove('open');
   void ds.offsetWidth;
   ds.classList.add('open');
+  document.documentElement.classList.add('locked');
   stopConfetti();
   confettiTimer = setTimeout(launchConfetti, 140);
 }
@@ -998,6 +1012,7 @@ $('sendOrder').addEventListener('click', function(){
 $('doneClose').addEventListener('click', function(){
   stopConfetti();
   $('doneSheet').classList.remove('open');
+  document.documentElement.classList.remove('locked');
 });
 $('doneCopy').addEventListener('click', function(){
   stopConfetti();
