@@ -656,7 +656,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const maskedNote = '<span class="muted">하루 지난 주문이라 가려 두었어요</span>';
         return ''
           + '<div class="order" data-key="' + escapeHtml(key) + '">'
-          + '  <div class="order-row' + (open ? ' is-open' : '') + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">'
+          + '  <div class="order-row' + (open ? ' is-open' : '') + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '" data-key="' + escapeHtml(key) + '">'
           + '    <span class="cell c-time" data-label="주문일시">' + escapeHtml(formatSheetDateTimeShort(r.orderedAt) || '—') + '</span>'
           + '    <span class="cell c-no" data-label="주문번호"><b>' + escapeHtml(r.orderNo || '—') + '</b></span>'
           + '    <span class="cell c-status" data-label="상태"><span class="pill ' + statusClassOf(r.status) + '">' + escapeHtml(r.status || '—') + '</span></span>'
@@ -685,7 +685,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     function toggleRow(rowEl) {
       if (!rowEl) return;
-      const key = rowEl.getAttribute('data-key');
+      const holder = rowEl.closest ? rowEl.closest('.order') : null;
+      const key = rowEl.getAttribute('data-key') || (holder && holder.getAttribute('data-key'));
+      if (!key) return;
       app.expandedKey = app.expandedKey === key ? null : key;
       renderDashboard();
     }
