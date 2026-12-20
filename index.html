@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>후추네 꽃다발 주문</title>
+<style>
+  :root{
+    --blue:#3182F6;
+    --blue-weak:#E8F3FF;
+    --bg:#FFFFFF;
+    --ink:#191F28;
+    --sub:#6B7684;
+    --hint:#8B95A1;
+    --line:#F2F4F6;
+    --fill:#F2F4F6;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:Pretendard,-apple-system,system-ui,sans-serif;
+    font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+
+  header{
+    display:flex;align-items:center;gap:12px;
+    padding:12px 16px;position:sticky;top:0;background:rgba(255,255,255,.96);z-index:5;
+  }
+  .back{
+    width:40px;height:40px;border:none;background:none;font-size:20px;color:var(--ink);
+    cursor:pointer;border-radius:12px;display:grid;place-items:center;padding:0;
+  }
+  .back:active{background:var(--fill)}
+  .back[hidden]{visibility:hidden}
+  .prog{flex:1;height:4px;background:var(--line);border-radius:99px;overflow:hidden}
+  .prog i{display:block;height:100%;width:25%;background:var(--blue);border-radius:99px;transition:width .25s ease}
+
+  main{flex:1;padding:8px 20px calc(120px + env(safe-area-inset-bottom))}
+  h1{font-size:26px;font-weight:700;line-height:1.36;letter-spacing:-0.7px;margin:16px 0 8px}
+  .sub{font-size:15px;color:var(--sub);letter-spacing:-0.2px;margin:0 0 28px}
+
+  .fade{animation:fade .22s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .list{display:grid;gap:10px}
+  .opt{
+    display:flex;align-items:center;gap:12px;width:100%;
+    background:var(--fill);border:none;border-radius:16px;
+    padding:18px;min-height:74px;text-align:left;font:inherit;color:inherit;
+    cursor:pointer;transition:background .15s,box-shadow .15s;
+  }
+  .opt:active{background:#E8EBEE}
+  .opt[aria-pressed="true"]{background:var(--blue-weak);box-shadow:inset 0 0 0 1.5px var(--blue)}
+  .radio{width:20px;height:20px;border-radius:50%;border:1.5px solid #C9CFD6;flex:0 0 auto;position:relative}
+  .opt[aria-pressed="true"] .radio{border-color:var(--blue)}
+  .opt[aria-pressed="true"] .radio::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--blue)}
+  .main{flex:1;min-width:0}
+  .name{display:block;font-size:16px;font-weight:700;letter-spacing:-0.3px}
+  .desc{display:block;font-size:13px;color:var(--sub);letter-spacing:-0.2px;margin-top:2px}
+  .price{font-size:16px;font-weight:700;letter-spacing:-0.3px;white-space:nowrap}
+
+  .field{margin-bottom:0}
+  label{display:block;font-size:14px;font-weight:600;color:#4E5967;letter-spacing:-0.2px;margin:20px 0 8px}
+  label:first-child{margin-top:0}
+  input{
+    width:100%;font:inherit;font-size:16px;color:var(--ink);
+    background:var(--fill);border:none;border-radius:14px;padding:16px;
+    min-height:54px;letter-spacing:-0.2px;
+  }
+  input::placeholder{color:var(--hint)}
+  input:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 1.5px var(--blue)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{
+    border:none;background:var(--fill);color:#333D4B;border-radius:12px;
+    padding:11px 14px;font:inherit;font-size:15px;font-weight:600;letter-spacing:-0.2px;cursor:pointer;
+  }
+  .chip:active{background:#E8EBEE}
+  .chip[aria-pressed="true"]{background:var(--blue-weak);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
+
+  .summary{background:var(--fill);border-radius:18px;padding:4px 18px;margin-top:4px}
+  .sum-row{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid #E5E8EB;font-size:15px;letter-spacing:-0.2px}
+  .sum-row:last-child{border-bottom:none}
+  .sum-row span:first-child{color:var(--sub)}
+  .sum-row span:last-child{font-weight:600;text-align:right}
+
+  .bar{
+    position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.97);
+    padding:12px 20px calc(12px + env(safe-area-inset-bottom));
+    backdrop-filter:blur(12px);border-top:1px solid var(--line);
+  }
+  .bar-in{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:12px}
+  .total{flex:1;min-width:0}
+  .total small{display:block;font-size:13px;color:var(--sub);letter-spacing:-0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .total strong{font-size:21px;font-weight:700;letter-spacing:-0.5px}
+  .cta{
+    border:none;background:var(--blue);color:#fff;font:inherit;font-size:17px;font-weight:700;
+    letter-spacing:-0.3px;border-radius:16px;padding:0 26px;height:56px;min-width:112px;cursor:pointer;
+  }
+  .cta:active{background:#1B64DA}
+  .cta:disabled{background:#D1D6DB}
+
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;z-index:20}
+  .sheet.open{display:flex}
+  .sheet-in{
+    background:#fff;width:100%;border-radius:24px 24px 0 0;
+    padding:24px 20px calc(20px + env(safe-area-inset-bottom));
+    max-width:560px;margin:0 auto;max-height:88vh;overflow:auto;
+  }
+  .sheet h3{font-size:19px;font-weight:700;letter-spacing:-0.4px;margin:0 0 6px}
+  .sheet p{font-size:14px;color:var(--sub);letter-spacing:-0.2px;margin:0 0 16px}
+  .sheet textarea{
+    width:100%;min-height:230px;font:inherit;font-size:14px;line-height:1.55;
+    background:var(--fill);border:none;border-radius:14px;padding:16px;color:var(--ink);
+    user-select:text;-webkit-user-select:text;resize:none;
+  }
+  .sheet-actions{display:flex;gap:10px;margin-top:14px}
+  .sheet-actions button{flex:1;font:inherit;font-size:16px;font-weight:700;border-radius:14px;height:52px;cursor:pointer;letter-spacing:-0.3px;border:none}
+  .ghost{background:var(--fill);color:var(--ink)}
+  .accent{background:var(--blue-weak);color:var(--blue)}
+  .status{font-size:13px;color:var(--blue);margin-top:10px;min-height:18px;letter-spacing:-0.2px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="back" id="back" aria-label="뒤로">‹</button>
+    <div class="prog"><i id="progBar"></i></div>
+  </header>
+  <main id="screen"></main>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="total">
+      <small id="sumLine">사이즈를 골라 주세요</small>
+      <strong id="total">0원</strong>
+    </div>
+    <button class="cta" id="next" disabled>다음</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="sheet-in">
+    <h3>주문서가 완성됐어요</h3>
+    <p>길게 눌러 전체 선택한 뒤 복사해서, 후추네에게 카톡이나 문자로 보내 주세요.</p>
+    <textarea id="orderText" readonly></textarea>
+    <div class="sheet-actions">
+      <button class="ghost" id="closeSheet">닫기</button>
+      <button class="accent" id="selectAll">전체 선택</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+</div>
+
+<script>
+var SIZES = [
+  {id:'mini', name:'MINI',    price:7000,  desc:'메인 꽃 1대 + 꽃 소재 + 그린 소재'},
+  {id:'s',    name:'S SIZE',  price:10000, desc:'메인 꽃 3대 + 꽃 소재 + 그린 소재'},
+  {id:'m',    name:'M SIZE',  price:15000, desc:'메인 꽃 5대 + 꽃 소재 + 그린 소재'},
+  {id:'l',    name:'L SIZE',  price:22000, desc:'메인 꽃 7대 + 꽃 소재 + 그린 소재'},
+  {id:'xl',   name:'XL SIZE', price:29000, desc:'메인 꽃 10대 + 꽃 소재 + 그린 소재'}
+];
+var BAG = 3000;
+var $ = function(id){ return document.getElementById(id); };
+
+var state = {
+  step: 0,
+  size: null,
+  bag: false,
+  date: '',
+  time: '',
+  name: '',
+  phone: '',
+  card: '',
+  memo: ''
+};
+
+function won(n){ return n.toLocaleString('ko-KR') + '원'; }
+function sizeObj(){
+  for (var i=0;i<SIZES.length;i++) if (SIZES[i].id === state.size) return SIZES[i];
+  return null;
+}
+function totalPrice(){
+  var s = sizeObj();
+  return (s ? s.price : 0) + (state.bag ? BAG : 0);
+}
+
+var STEPS = [
+  {
+    title: '어떤 사이즈로<br>드릴까요?',
+    sub: '꽃의 양에 따라 다섯 가지로 준비했어요.',
+    render: renderSize,
+    valid: function(){ return !!state.size; }
+  },
+  {
+    title: '꽃가방도<br>함께 드릴까요?',
+    sub: '선물할 때 더 예쁘게 들고 가실 수 있어요.',
+    render: renderBag,
+    valid: function(){ return true; }
+  },
+  {
+    title: '언제 픽업하실까요?',
+    sub: '날짜를 고르고, 시간을 입력해 주세요.',
+    render: renderPickup,
+    valid: function(){ return !!state.date; }
+  },
+  {
+    title: '주문하실 분<br>정보를 알려 주세요',
+    sub: '연락처로 픽업 안내를 드려요.',
+    render: renderInfo,
+    valid: function(){ return !!state.name.trim() && !!state.phone.trim(); }
+  }
+];
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderSize(){
+  var h = '<div class="list">';
+  SIZES.forEach(function(s){
+    h += '<button class="opt" data-size="' + s.id + '" aria-pressed="' + (state.size === s.id) + '">' +
+      '<span class="radio"></span><span class="main"><span class="name">' + s.name + '</span>' +
+      '<span class="desc">' + s.desc + '</span></span>' +
+      '<span class="price">' + won(s.price) + '</span></button>';
+  });
+  h += '</div>';
+  return h;
+}
+
+function renderBag(){
+  return '<div class="list">' +
+    '<button class="opt" data-bag="1" aria-pressed="' + state.bag + '">' +
+      '<span class="radio"></span><span class="main"><span class="name">네, 추가할게요</span>' +
+      '<span class="desc">꽃가방 3,000원</span></span>' +
+      '<span class="price">+3,000원</span></button>' +
+    '<button class="opt" data-bag="0" aria-pressed="' + (!state.bag) + '">' +
+      '<span class="radio"></span><span class="main"><span class="name">괜찮아요</span>' +
+      '<span class="desc">꽃다발만 준비할게요</span></span></button>' +
+    '</div>';
+}
+
+function renderPickup(){
+  return '<label for="date">픽업 날짜</label>' +
+    '<input id="date" type="date" value="' + esc(state.date) + '">' +
+    '<label for="time">픽업 시간</label>' +
+    '<input id="time" type="time" value="' + esc(state.time) + '">' +
+    '<div class="chips">' +
+      ['10:00','12:00','14:00','16:00','18:00'].map(function(t){
+        return '<button class="chip" data-time="' + t + '" aria-pressed="' + (state.time === t) + '">' + t + '</button>';
+      }).join('') +
+    '</div>';
+}
+
+function renderInfo(){
+  return '<label for="name">받으시는 분 성함</label>' +
+    '<input id="name" placeholder="김후추" autocomplete="name" value="' + esc(state.name) + '">' +
+    '<label for="phone">연락처</label>' +
+    '<input id="phone" inputmode="tel" placeholder="010-0000-0000" value="' + esc(state.phone) + '">' +
+    '<label for="card">카드 문구 (선택)</label>' +
+    '<input id="card" placeholder="꽃과 함께 전할 말" value="' + esc(state.card) + '">' +
+    '<label for="memo">요청 사항 (선택)</label>' +
+    '<input id="memo" placeholder="예: 핑크 계열로" value="' + esc(state.memo) + '">';
+}
+
+function draw(){
+  var st = STEPS[state.step];
+  $('progBar').style.width = ((state.step + 1) / STEPS.length * 100) + '%';
+  $('back').hidden = state.step === 0;
+
+  var scr = $('screen');
+  scr.innerHTML = '<h1 class="fade">' + st.title + '</h1><p class="sub fade">' + st.sub + '</p>' + st.render();
+  bind();
+  refresh();
+}
+
+function refresh(){
+  $('total').textContent = won(totalPrice());
+  var s = sizeObj();
+  $('sumLine').textContent = s ? (s.name + (state.bag ? ' + 꽃가방' : '')) : '사이즈를 골라 주세요';
+  $('next').disabled = !STEPS[state.step].valid();
+  $('next').textContent = state.step === STEPS.length - 1 ? '주문서 만들기' : '다음';
+}
+
+function bind(){
+  var scr = $('screen');
+
+  scr.querySelectorAll('[data-size]').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.size = b.getAttribute('data-size');
+      localStorage.setItem('size', state.size);
+      scr.querySelectorAll('[data-size]').forEach(function(x){
+        x.setAttribute('aria-pressed', x === b);
+      });
+      refresh();
+    });
+  });
+
+  scr.querySelectorAll('[data-bag]').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.bag = b.getAttribute('data-bag') === '1';
+      localStorage.setItem('bag', state.bag ? '1' : '0');
+      scr.querySelectorAll('[data-bag]').forEach(function(x){
+        x.setAttribute('aria-pressed', x === b);
+      });
+      refresh();
+    });
+  });
+
+  scr.querySelectorAll('[data-time]').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.time = b.getAttribute('data-time');
+      localStorage.setItem('time', state.time);
+      var ti = $('time');
+      if (ti) ti.value = state.time;
+      scr.querySelectorAll('[data-time]').forEach(function(x){
+        x.setAttribute('aria-pressed', x === b);
+      });
+      refresh();
+    });
+  });
+
+  ['date','time','name','phone','card','memo'].forEach(function(id){
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener('input', function(){
+      state[id] = el.value;
+      localStorage.setItem('f_' + id, el.value);
+      refresh();
+    });
+  });
+}
+
+$('next').addEventListener('click', function(){
+  if ($('next').disabled) return;
+  if (state.step < STEPS.length - 1){
+    state.step++;
+    draw();
+    window.scrollTo(0, 0);
+    return;
+  }
+  openSheet();
+});
+
+$('back').addEventListener('click', function(){
+  if (state.step > 0){
+    state.step--;
+    draw();
+    window.scrollTo(0, 0);
+  }
+});
+
+function buildOrder(){
+  var s = sizeObj();
+  if (!s) return '';
+  var L = [];
+  L.push('🌷 후추네 꽃다발 주문');
+  L.push('');
+  L.push('사이즈 : ' + s.name + ' (' + won(s.price) + ')');
+  if (state.bag) L.push('꽃가방 : 추가 (' + won(BAG) + ')');
+  L.push('합계 : ' + won(totalPrice()));
+  L.push('');
+  if (state.name) L.push('받는 분 : ' + state.name);
+  if (state.phone) L.push('연락처 : ' + state.phone);
+  if (state.date) L.push('픽업 날짜 : ' + state.date);
+  if (state.time) L.push('픽업 시간 : ' + state.time);
+  if (state.card) L.push('카드 문구 : ' + state.card);
+  if (state.memo) L.push('요청 : ' + state.memo);
+  L.push('');
+  L.push('감사합니다! 🌿');
+  return L.join('\n');
+}
+
+function openSheet(){
+  $('orderText').value = buildOrder();
+  $('status').textContent = '';
+  $('sheet').classList.add('open');
+}
+$('closeSheet').addEventListener('click', function(){ $('sheet').classList.remove('open'); });
+$('selectAll').addEventListener('click', function(){
+  var ta = $('orderText');
+  ta.focus(); ta.select();
+  try { ta.setSelectionRange(0, ta.value.length); } catch(e){}
+  $('status').textContent = '전체 선택했어요. 길게 눌러 복사한 뒤 보내 주세요.';
+});
+
+(function init(){
+  state.size = localStorage.getItem('size') || null;
+  state.bag = localStorage.getItem('bag') === '1';
+  ['date','time','name','phone','card','memo'].forEach(function(id){
+    var v = localStorage.getItem('f_' + id);
+    if (v !== null) state[id] = v;
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
