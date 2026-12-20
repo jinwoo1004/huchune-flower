@@ -119,6 +119,11 @@
   .sheet-actions button{flex:1;font:inherit;font-size:16px;font-weight:700;border-radius:14px;height:52px;cursor:pointer;letter-spacing:-0.3px;border:none}
   .ghost{background:var(--fill);color:var(--ink)}
   .accent{background:var(--blue-weak);color:var(--blue)}
+  .primary{background:var(--blue);color:#fff}
+  .primary:active{background:#1B64DA}
+  .primary:disabled{background:#D1D6DB}
+  .done-summary{background:var(--fill);border-radius:16px;padding:16px;font-size:15px;font-weight:600;letter-spacing:-0.2px;margin:4px 0 14px}
+  .done-note{font-size:14px;color:var(--sub);letter-spacing:-0.2px;margin:0 0 16px}
   .status{font-size:13px;color:var(--blue);margin-top:10px;min-height:18px;letter-spacing:-0.2px}
 </style>
 </head>
@@ -144,13 +149,30 @@
 <div class="sheet" id="sheet">
   <div class="sheet-in">
     <h3>주문서가 완성됐어요</h3>
-    <p>길게 눌러 전체 선택한 뒤 복사해서, 후추네에게 카톡이나 문자로 보내 주세요.</p>
+    <p>주문 내용을 확인하고 <strong>주문 보내기</strong>를 눌러 주세요. 전송이 안 되면 아래 전체 선택으로 주문서를 복사해 카톡이나 문자로 보내 주세요.</p>
     <textarea id="orderText" readonly></textarea>
+    <div class="sheet-actions">
+      <button class="primary" id="sendOrder">주문 보내기</button>
+    </div>
     <div class="sheet-actions">
       <button class="ghost" id="closeSheet">닫기</button>
       <button class="accent" id="selectAll">전체 선택</button>
     </div>
     <div class="status" id="status"></div>
+  </div>
+</div>
+
+<div class="sheet" id="doneSheet">
+  <div class="sheet-in">
+    <h3>주문이 접수됐어요</h3>
+    <p>주문 내용이 후추네로 보내졌어요.</p>
+    <div class="done-summary" id="doneSummary"></div>
+    <p class="done-note">주문 내용을 확인한 뒤 연락드릴게요.</p>
+    <div class="sheet-actions">
+      <button class="ghost" id="doneClose">확인</button>
+      <button class="accent" id="doneCopy">주문서 복사</button>
+    </div>
+    <div class="status" id="doneStatus"></div>
   </div>
 </div>
 
@@ -164,6 +186,18 @@ var SIZES = [
 ];
 var BAG = 3000;
 var $ = function(id){ return document.getElementById(id); };
+var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdLo1xwoZUbJJAi7BtG4idx_7XtDWcCTXdI0AY6mSoKLZLDIg/formResponse';
+var FORM_ENTRIES = {
+  size: 'entry.7284801',
+  bag: 'entry.666015475',
+  name: 'entry.197607324',
+  phone: 'entry.1832479715',
+  date: 'entry.1638264130',
+  time: 'entry.465032191',
+  card: 'entry.1067125333',
+  memo: 'entry.1967821674',
+  total: 'entry.1227103751'
+};
 
 var state = {
   step: 0,
@@ -372,16 +406,56 @@ function buildOrder(){
 }
 
 function openSheet(){
+  $('doneSheet').classList.remove('open');
   $('orderText').value = buildOrder();
   $('status').textContent = '';
+  $('sendOrder').disabled = false;
+  $('sendOrder').textContent = '주문 보내기';
   $('sheet').classList.add('open');
 }
-$('closeSheet').addEventListener('click', function(){ $('sheet').classList.remove('open'); });
-$('selectAll').addEventListener('click', function(){
+function selectOrderText(){
   var ta = $('orderText');
   ta.focus(); ta.select();
   try { ta.setSelectionRange(0, ta.value.length); } catch(e){}
   $('status').textContent = '전체 선택했어요. 길게 눌러 복사한 뒤 보내 주세요.';
+}
+$('closeSheet').addEventListener('click', function(){ $('sheet').classList.remove('open'); });
+$('selectAll').addEventListener('click', selectOrderText);
+$('sendOrder').addEventListener('click', function(){
+  var s = sizeObj();
+  if (!s) return;
+  var btn = $('sendOrder');
+  btn.disabled = true;
+  btn.textContent = '보내는 중...';
+  $('status').textContent = '';
+  var params = new URLSearchParams();
+  params.set(FORM_ENTRIES.size, s.name);
+  params.set(FORM_ENTRIES.bag, state.bag ? '추가함(3,000원)' : '추가 안 함');
+  params.set(FORM_ENTRIES.name, state.name.trim());
+  params.set(FORM_ENTRIES.phone, state.phone.trim());
+  params.set(FORM_ENTRIES.date, state.date);
+  params.set(FORM_ENTRIES.time, state.time);
+  params.set(FORM_ENTRIES.card, state.card.trim());
+  params.set(FORM_ENTRIES.memo, state.memo.trim());
+  params.set(FORM_ENTRIES.total, String(totalPrice()));
+  fetch(FORM_URL, { method:'POST', mode:'no-cors', body: params })
+    .then(function(){
+      $('sheet').classList.remove('open');
+      $('doneSummary').textContent = s.name + (state.bag ? ' + 꽃가방' : '') + ' · ' + won(totalPrice());
+      $('doneStatus').textContent = '';
+      $('doneSheet').classList.add('open');
+    })
+    .catch(function(){
+      btn.disabled = false;
+      btn.textContent = '주문 보내기';
+      $('status').textContent = '전송이 잘 안 됐어요. 아래 전체 선택으로 주문서를 복사해 카톡이나 문자로 보내 주세요.';
+    });
+});
+$('doneClose').addEventListener('click', function(){ $('doneSheet').classList.remove('open'); });
+$('doneCopy').addEventListener('click', function(){
+  $('doneSheet').classList.remove('open');
+  $('sheet').classList.add('open');
+  selectOrderText();
 });
 
 (function init(){
