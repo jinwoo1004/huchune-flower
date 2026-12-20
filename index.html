@@ -542,7 +542,7 @@
       <div class="stars" id="rvStars" role="group" aria-label="별점 선택"></div>
       <span class="rating-txt" id="rvRatingTxt" aria-live="polite">별점을 눌러 주세요</span>
       <textarea id="rvContent" placeholder="받아 보신 느낌을 자유롭게 적어 주세요" aria-label="후기 내용"></textarea>
-      <label class="rv-label" for="rvName">받으시는 분 성함<em>필수</em></label>
+      <label class="rv-label" for="rvName">닉네임<em>필수</em></label>
       <div class="field"><input id="rvName" placeholder="김후추" autocomplete="name"></div>
       <span class="rv-label" id="rvSizeLabel">구매하신 사이즈<em>필수</em></span>
       <div id="rvSizeWrap"></div>
@@ -591,7 +591,6 @@ var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdLo1xwoZUbJJAi7BtG4idx
 var FORM_ENTRIES = {
   items: 'entry.745756726',
   name: 'entry.197607324',
-  phone: 'entry.1832479715',
   date: 'entry.1638264130',
   time: 'entry.465032191',
   card: 'entry.1067125333',
@@ -640,8 +639,7 @@ var state = {
   qty: {},
   date: '',
   time: '',
-  name: '',
-  phone: '',
+  nick: '',
   card: '',
   memo: ''
 };
@@ -811,9 +809,9 @@ var STEPS = [
     valid: function(){ return !!state.date; }
   },
   {
-    title: '받으실 분 정보를 알려주세요',
+    title: '닉네임을 알려주세요',
     render: renderInfo,
-    valid: function(){ return totalQty() > 0 && !!state.name.trim() && !!state.phone.trim(); }
+    valid: function(){ return totalQty() > 0 && !!state.nick.trim(); }
   }
 ];
 
@@ -878,11 +876,9 @@ function renderPickup(){
 
 function renderInfo(){
   return receiptHTML(false) +
-    '<label class="field-label" for="name">받으시는 분 성함<em>필수</em></label>' +
-    '<div class="field"><input id="name" placeholder="김후추" autocomplete="name" value="' + esc(state.name) + '"><span class="f-ico" aria-hidden="true">' + ICON_PERSON + '</span></div>' +
-    '<label class="field-label" for="phone">연락처<em>필수</em></label>' +
-    '<div class="field"><input id="phone" inputmode="tel" placeholder="010-0000-0000" value="' + esc(state.phone) + '"><span class="f-ico" aria-hidden="true">' + ICON_PHONE + '</span></div>' +
-    '<p class="field-help">픽업 안내를 문자로 보내 드려요.</p>' +
+    '<label class="field-label" for="nick">닉네임<em>필수</em></label>' +
+    '<div class="field"><input id="nick" placeholder="닉네임" autocomplete="nickname" value="' + esc(state.nick) + '"><span class="f-ico" aria-hidden="true">' + ICON_PERSON + '</span></div>' +
+    '<p class="field-help">주문 확인과 픽업 안내에 쓰여요. 정확한 닉네임으로 적어 주세요.</p>' +
     '<label class="field-label" for="card">카드 문구 (선택)</label>' +
     '<div class="field"><input id="card" placeholder="꽃과 함께 전할 말" value="' + esc(state.card) + '"><span class="f-ico" aria-hidden="true">' + ICON_MSG + '</span></div>' +
     '<label class="field-label" for="memo">요청 사항 (선택)</label>' +
@@ -903,8 +899,7 @@ function receiptHTML(withWho){
   h += '<div class="rcpt-sep"></div>';
   h += '<div class="rcpt-info-row"><span>픽업</span><b' + (pt ? '' : ' class="muted"') + '>' + esc(pt || '미선택') + '</b></div>';
   if (withWho){
-    var who = [state.name.trim(), state.phone.trim()].filter(Boolean).join(' · ');
-    if (who) h += '<div class="rcpt-info-row"><span>받는 분</span><b>' + esc(who) + '</b></div>';
+    if (state.nick.trim()) h += '<div class="rcpt-info-row"><span>닉네임</span><b>' + esc(state.nick.trim()) + '</b></div>';
     if (state.card.trim()) h += '<div class="rcpt-info-row"><span>카드 문구</span><b>' + esc(state.card.trim()) + '</b></div>';
     if (state.memo.trim()) h += '<div class="rcpt-info-row"><span>요청 사항</span><b>' + esc(state.memo.trim()) + '</b></div>';
   }
@@ -1008,7 +1003,7 @@ function bind(){
     timeIn.addEventListener('input', onTimePick);
   }
 
-  ['name','phone','card','memo'].forEach(function(id){
+  ['nick','card','memo'].forEach(function(id){
     var el = $(id);
     if (!el) return;
     el.addEventListener('input', function(){
@@ -1056,8 +1051,7 @@ function buildOrder(){
   L.push('총 수량 : ' + totalQty() + '개');
   L.push('총 금액 : ' + won(totalPrice()));
   L.push('');
-  if (state.name) L.push('받는 분 : ' + state.name);
-  if (state.phone) L.push('연락처 : ' + state.phone);
+  if (state.nick) L.push('닉네임 : ' + state.nick);
   if (state.date) L.push('픽업 날짜 : ' + state.date);
   if (state.time) L.push('픽업 시간 : ' + state.time);
   if (state.card) L.push('카드 문구 : ' + state.card);
@@ -1213,10 +1207,15 @@ function resetOrder(){
     state.qty[it.id] = 0;
     try { localStorage.removeItem('qty_' + it.id); } catch(e){}
   });
-  ['date','time','name','phone','card','memo'].forEach(function(k){
+  ['date','time','nick','card','memo'].forEach(function(k){
     state[k] = '';
     try { localStorage.removeItem('f_' + k); } catch(e){}
   });
+  try {
+    localStorage.removeItem('f_name');
+    localStorage.removeItem('f_contact');
+    localStorage.removeItem('f_phone');
+  } catch(e){}
   try {
     localStorage.removeItem('size');
     localStorage.removeItem('bag');
@@ -1245,8 +1244,7 @@ $('sendOrder').addEventListener('click', function(){
   $('status').textContent = '';
   var params = new URLSearchParams();
   params.set(FORM_ENTRIES.items, orderSummary());
-  params.set(FORM_ENTRIES.name, state.name.trim());
-  params.set(FORM_ENTRIES.phone, state.phone.trim());
+  params.set(FORM_ENTRIES.name, state.nick.trim());
   params.set(FORM_ENTRIES.date, state.date);
   params.set(FORM_ENTRIES.time, state.time);
   params.set(FORM_ENTRIES.card, state.card.trim());
@@ -1386,7 +1384,7 @@ function openReview(opts){
   review.orderedSizes = sizes;
   review.rating = 0;
   review.content = '';
-  review.name = fromOrder ? String(state.name || '').trim() : '';
+  review.name = fromOrder ? String(state.nick || '').trim() : '';
   review.size = (fromOrder && best) ? best.name : '';
   review.sizeMode = (fromOrder && sizes.length === 1) ? 'fixed' : 'choose';
   review.orderNo = remembered;
@@ -1608,10 +1606,31 @@ $('reviewMore').addEventListener('click', function(){
     if (oldSize && state.qty.hasOwnProperty(oldSize)) state.qty[oldSize] = 1;
     if (localStorage.getItem('bag') === '1') state.qty.bag = 1;
   }
-  ['date','time','name','phone','card','memo'].forEach(function(id){
+  ['date','time','card','memo'].forEach(function(id){
     var v = localStorage.getItem('f_' + id);
     if (v !== null) state[id] = v;
   });
+  /* 닉네임: f_nick 우선. 기존 저장값(f_name·f_contact·f_phone)은 이름 우선으로 옮기고 옛 키는 지운다. */
+  try {
+    var nickSaved = localStorage.getItem('f_nick');
+    var legacyNick = localStorage.getItem('f_name');
+    if (legacyNick === null || !legacyNick.trim()){
+      var legacyContact = localStorage.getItem('f_contact');
+      if (legacyContact !== null && legacyContact.trim()) legacyNick = legacyContact;
+      else {
+        var legacyPhone = localStorage.getItem('f_phone');
+        if (legacyPhone !== null && legacyPhone.trim()) legacyNick = legacyPhone;
+      }
+    }
+    if (nickSaved !== null) state.nick = nickSaved;
+    else if (legacyNick !== null){
+      state.nick = legacyNick;
+      try { localStorage.setItem('f_nick', state.nick); } catch(e){}
+    }
+    localStorage.removeItem('f_name');
+    localStorage.removeItem('f_contact');
+    localStorage.removeItem('f_phone');
+  } catch(e){}
   if (state.date && (state.date < todayYMD() || state.date > dateMaxYMD())) state.date = '';
   if (state.time) state.time = snapTimeStr(state.time);
   draw();
