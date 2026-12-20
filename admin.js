@@ -35,7 +35,7 @@ const PHOTO_QUALITY = 0.82;   // JPEG 품질
  * 배포된 Web App URL(https://script.google.com/macros/s/.../exec)을 여기에 넣으면
  * 사진 관리 탭에서 올리기·삭제가 Google Drive와 주문 페이지에 바로 반영된다.
  * 비어 있으면 기존처럼 미리보기·피클 전달 방식으로 동작한다. */
-const PHOTO_API_URL = '';
+const PHOTO_API_URL = 'https://script.google.com/macros/s/AKfycbyoHFgyTESVaOitzLUGAuQ51pDIqc8y3m8el5yuKRKdKf_n6bPXdTtJVlkhHaOrxFnUEQ/exec';
 
 /* 주문 수정·삭제 — 시트 ‘주문내역’·‘원가표’와 같은 단가·원가 기준
  *  MINI 7,000/3,700 · S 10,000/6,400 · M 15,000/9,500 · L 22,000/12,900 · XL 29,000/17,500
