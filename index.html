@@ -241,13 +241,84 @@
   .big:active{transform:scale(.985)}
   .reviewbtn{
     display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:52px;margin-top:10px;
-    border-radius:14px;background:var(--accent-weak);color:var(--accent-deep);
-    font-size:15.5px;font-weight:700;letter-spacing:-.3px;text-decoration:none;transition:background .15s,transform .1s;
+    border:none;border-radius:14px;background:var(--accent-weak);color:var(--accent-deep);
+    font-family:inherit;font-size:15.5px;font-weight:700;letter-spacing:-.3px;text-decoration:none;cursor:pointer;transition:background .15s,transform .1s;
   }
   .reviewbtn:active{background:#D5E6FF;transform:scale(.985)}
+  .reviewbtn.is-done{background:var(--fill);color:var(--hint);cursor:default}
+  .reviewbtn.is-done:active{background:var(--fill);transform:none}
+  .rv-entry{display:block;margin:16px auto 0}
   .linkbtn{display:block;margin:10px auto 0;border:none;background:none;padding:6px 10px;font-size:13.5px;font-weight:500;color:var(--sub);letter-spacing:-.2px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .linkbtn:active{color:var(--ink)}
   .done-in .status{text-align:center}
+
+  /* 후기 작성 화면 (전체 화면) */
+  .review-overlay{position:fixed;inset:0;z-index:40;background:#fff;display:none;overflow-y:auto;overscroll-behavior:contain}
+  .review-overlay.open{display:block;animation:doneIn .28s cubic-bezier(.22,.8,.3,1) both}
+  .review-in{width:100%;max-width:520px;margin:0 auto;min-height:100%;min-height:100dvh;display:flex;flex-direction:column}
+  .review-top{
+    position:sticky;top:0;z-index:2;background:rgba(255,255,255,.96);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    display:flex;align-items:center;height:calc(52px + env(safe-area-inset-top));
+    padding:env(safe-area-inset-top) 12px 0;
+  }
+  .review-top .rt-close{
+    width:44px;height:44px;margin-left:4px;border:none;background:none;border-radius:12px;
+    display:grid;place-items:center;color:var(--ink);cursor:pointer;flex:0 0 auto;transition:background .15s,transform .1s;
+  }
+  .review-top .rt-close:active{background:var(--fill);transform:scale(.94)}
+  .review-top .rt-close svg{width:24px;height:24px;display:block}
+  .review-top .rt-title{flex:1;text-align:center;font-size:16px;font-weight:700;letter-spacing:-.3px;margin:0 48px 0 -48px}
+  .review-body{flex:1;padding:8px 20px 16px;min-width:0}
+  .review-body h2{font-size:25px;font-weight:800;letter-spacing:-.7px;line-height:1.32;margin:12px 0 4px}
+  .review-sub{font-size:14px;color:var(--sub);letter-spacing:-.2px;margin:0 0 12px}
+  .stars{display:flex;justify-content:center;gap:4px;margin:2px 0}
+  .star{
+    width:52px;height:52px;border:none;background:none;padding:0;border-radius:14px;
+    display:grid;place-items:center;color:#D1D6DB;cursor:pointer;transition:color .15s,transform .12s;
+  }
+  .star svg{width:38px;height:38px;display:block;fill:currentColor}
+  .star.on{color:var(--accent)}
+  .star:active{transform:scale(.9)}
+  .star.pop svg{animation:starPop .34s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes starPop{0%{transform:scale(.72)}50%{transform:scale(1.22)}100%{transform:scale(1)}}
+  .rating-txt{display:block;text-align:center;font-size:13.5px;font-weight:600;color:var(--hint);letter-spacing:-.2px;min-height:20px;margin:0 0 8px}
+  .rating-txt.on{color:var(--accent-deep)}
+  .review-body textarea{
+    display:block;width:100%;min-height:104px;font-family:inherit;font-size:15.5px;font-weight:500;line-height:1.55;letter-spacing:-.2px;
+    background:var(--fill);border:none;border-radius:16px;padding:14px 16px;color:var(--ink);resize:none;
+    -webkit-appearance:none;appearance:none;outline:none;
+  }
+  .review-body textarea::placeholder{color:var(--hint);font-weight:500}
+  .review-body textarea:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
+  .rv-label{display:flex;align-items:baseline;font-size:13px;font-weight:700;color:var(--sub);letter-spacing:-.2px;margin:16px 0 0}
+  .rv-label em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--accent);margin-left:5px}
+  .review-body .field{margin-top:2px}
+  .review-body .field input{height:44px;font-size:17px;padding:8px 30px 6px 0}
+  .size-static{display:flex;align-items:center;gap:8px;margin:8px 0 0}
+  .size-static .size-val{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:12px;background:var(--accent-weak);color:var(--accent-deep);font-size:14px;font-weight:700;letter-spacing:-.1px}
+  .size-static small{font-size:12px;color:var(--hint);letter-spacing:-.2px}
+  .size-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+  .size-chips .chip{height:44px}
+  .order-toggle{
+    display:flex;align-items:center;gap:4px;min-height:40px;margin:12px 0 0;padding:8px 0;border:none;background:none;
+    font-family:inherit;font-size:13.5px;font-weight:600;color:var(--sub);letter-spacing:-.2px;cursor:pointer;
+  }
+  .order-toggle .chev{display:inline-block;font-size:16px;line-height:1;transition:transform .18s}
+  .order-toggle[aria-expanded="true"] .chev{transform:rotate(90deg)}
+  .order-box{display:none}
+  .order-box.open{display:block}
+  .review-bar{position:sticky;bottom:0;z-index:2;background:#fff;border-top:1px solid var(--line);padding:10px 20px calc(12px + env(safe-area-inset-bottom))}
+  .review-bar .bar-in{max-width:480px}
+  .review-status{font-size:13px;color:#E5484D;letter-spacing:-.2px;text-align:center;min-height:18px;margin:0 0 6px}
+  .review-status:empty{display:none}
+  .cta.rv{height:56px}
+  .review-done{min-height:100%;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom))}
+  .review-done[hidden]{display:none}
+  .review-done h2{font-size:22px;font-weight:800;letter-spacing:-.6px;margin:0 0 8px}
+  .review-done p{font-size:14.5px;color:var(--sub);letter-spacing:-.2px;line-height:1.5;margin:0 0 26px}
+  .review-overlay.done .review-done .check{animation:checkPop .5s cubic-bezier(.2,1.5,.4,1) both}
+  .review-overlay.done .review-done .check svg path{animation:checkDraw .32s .18s ease-out both}
 
   /* 3단계(픽업)는 한 화면에 들어오도록 */
   .compact .page-title{font-size:24px;margin:14px 0 14px}
@@ -258,11 +329,11 @@
   }
 
   @media (prefers-reduced-motion: reduce){
-    .stepview,.sheet.open,.sheet-in,.done-overlay.open{animation:none}
-    .done-overlay.open .check,.done-overlay.open .check svg path{animation:none}
+    .stepview,.sheet.open,.sheet-in,.done-overlay.open,.review-overlay.open{animation:none}
+    .done-overlay.open .check,.done-overlay.open .check svg path,.review-overlay.done .review-done .check,.review-overlay.done .review-done .check svg path{animation:none}
     .check svg path{stroke-dashoffset:0}
-    .qty.bump{animation:none}
-    .prog i b{transition:none}
+    .qty.bump,.star.pop svg{animation:none}
+    .prog i b,.order-toggle .chev,.star{transition:none}
   }
 </style>
 </head>
@@ -315,9 +386,45 @@
     <p class="done-sub">주문 내용을 확인한 뒤 연락드릴게요.</p>
     <div class="rcpt" id="doneSummary"></div>
     <button type="button" class="primary big" id="doneClose">확인</button>
-    <a class="reviewbtn" id="reviewLink" href="https://docs.google.com/forms/d/e/1FAIpQLScq3uyXtS8MMaWNkl9Y_M0j5YHoK1sFBAmDWQWbBySbQXWE6Q/viewform" target="_blank" rel="noopener">꽃 받으신 뒤 후기 남겨 주세요</a>
+    <button type="button" class="reviewbtn" id="reviewLink">꽃 받으신 뒤 후기 남겨 주세요</button>
     <button type="button" class="linkbtn" id="doneCopy">주문서 복사</button>
     <div class="status" id="doneStatus"></div>
+  </div>
+</div>
+
+<div class="review-overlay" id="reviewSheet" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
+  <div class="review-in" id="reviewFormView">
+    <div class="review-top">
+      <button type="button" class="rt-close" id="rvClose" aria-label="후기 화면 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <span class="rt-title">후기 남기기</span>
+    </div>
+    <div class="review-body">
+      <h2 id="reviewTitle">꽃다발은 어떠셨나요?</h2>
+      <p class="review-sub">받아 보신 느낌을 들려주세요.</p>
+      <div class="stars" id="rvStars" role="group" aria-label="별점 선택"></div>
+      <span class="rating-txt" id="rvRatingTxt" aria-live="polite">별점을 눌러 주세요</span>
+      <textarea id="rvContent" placeholder="받아 보신 느낌을 자유롭게 적어 주세요" aria-label="후기 내용"></textarea>
+      <label class="rv-label" for="rvName">받으시는 분 성함<em>필수</em></label>
+      <div class="field"><input id="rvName" placeholder="김후추" autocomplete="name"></div>
+      <span class="rv-label" id="rvSizeLabel">구매하신 사이즈<em>필수</em></span>
+      <div id="rvSizeWrap"></div>
+      <button type="button" class="order-toggle" id="rvOrderToggle" aria-expanded="false" aria-controls="rvOrderBox"><span class="chev" aria-hidden="true">›</span><span id="rvOrderToggleTxt">주문번호 추가(선택)</span></button>
+      <div class="order-box" id="rvOrderBox">
+        <div class="field"><input id="rvOrderNo" placeholder="예: ORD-20261221-001" autocomplete="off" aria-label="주문번호"></div>
+      </div>
+    </div>
+    <div class="review-bar">
+      <div class="bar-in">
+        <div class="review-status" id="rvStatus" role="status"></div>
+        <button type="button" class="cta rv" id="rvSubmit" disabled>후기 남기기</button>
+      </div>
+    </div>
+  </div>
+  <div class="review-done" id="reviewDoneView" hidden>
+    <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2>후기 남겨 주셔서 고마워요</h2>
+    <p>소중한 후기 잘 읽어 볼게요.</p>
+    <button type="button" class="primary big" id="rvDoneClose">닫기</button>
   </div>
 </div>
 
@@ -368,6 +475,16 @@ var SIZE_QTY_ENTRIES = {
   l: FORM_ENTRIES.qtyL,
   xl: FORM_ENTRIES.qtyXl
 };
+var REVIEW_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScq3uyXtS8MMaWNkl9Y_M0j5YHoK1sFBAmDWQWbBySbQXWE6Q/formResponse';
+var REVIEW_ENTRIES = {
+  orderNo: 'entry.801598629',
+  name: 'entry.513238842',
+  size: 'entry.475184282',
+  rating: 'entry.1526728567',
+  content: 'entry.6506638'
+};
+var REVIEW_SIZES = ['MINI', 'S SIZE', 'M SIZE', 'L SIZE', 'XL SIZE', '기타'];
+var REVIEW_RATING_TXT = ['', '별로예요', '아쉬워요', '괜찮아요', '좋아요', '최고예요'];
 var DOW = ['일','월','화','수','목','금','토'];
 var ICON_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>';
 var ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
@@ -378,6 +495,7 @@ var ICON_PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 var ICON_MSG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5h15A1.5 1.5 0 0121 7v8a1.5 1.5 0 01-1.5 1.5H11l-4.5 3.2v-3.2h-2A1.5 1.5 0 013 15V7a1.5 1.5 0 011.5-1.5z"/></svg>';
 var ICON_NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5-10.5-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
 var ICON_CHK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var ICON_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c.4 0 .8.2 1 .6l2.6 5.5 6 .8c.9.1 1.3 1.2.6 1.9l-4.4 4.2 1.1 6c.2.9-.8 1.6-1.6 1.2L12 20.1 6.7 22.8c-.8.4-1.8-.3-1.6-1.2l1.1-6-4.4-4.2c-.7-.7-.3-1.8.6-1.9l6-.8L11 3.2c.2-.4.6-.6 1-.6z"/></svg>';
 
 var state = {
   step: 0,
@@ -581,7 +699,8 @@ function itemRow(it){
 }
 
 function renderSize(){
-  return '<div class="rows">' + SIZES.map(itemRow).join('') + '</div>';
+  return '<div class="rows">' + SIZES.map(itemRow).join('') + '</div>' +
+    '<button type="button" class="linkbtn rv-entry" id="openReviewLink">후기 남기기</button>';
 }
 
 function renderExtras(){
@@ -716,6 +835,9 @@ function bind(){
       setTime(b.getAttribute('data-time'));
     });
   });
+
+  var rvLink = scr.querySelector('#openReviewLink');
+  if (rvLink) rvLink.addEventListener('click', function(){ openReview({ fromOrder: false }); });
 
   var dateIn = $('date');
   if (dateIn){
@@ -979,6 +1101,211 @@ $('doneCopy').addEventListener('click', function(){
   $('sheetSummary').innerHTML = receiptHTML(true);
   $('sheet').classList.add('open');
   selectOrderText();
+});
+
+/* 후기 작성 화면 */
+var review = {
+  rating: 0,
+  content: '',
+  name: '',
+  size: '',
+  sizeMode: 'choose',
+  orderedSizes: [],
+  orderNo: '',
+  fromOrder: false,
+  sending: false,
+  done: false
+};
+var reviewSubmitted = false;
+
+function reviewValid(){
+  return review.rating >= 1 && review.rating <= 5 &&
+    !!review.content.trim() && !!review.name.trim() && !!review.size;
+}
+function reviewStarsHTML(){
+  var h = '';
+  for (var i = 1; i <= 5; i++){
+    h += '<button type="button" class="star" data-star="' + i + '" aria-label="' + i + '점" aria-pressed="false">' + ICON_STAR + '</button>';
+  }
+  return h;
+}
+function updateReviewStars(popN){
+  var wrap = $('rvStars');
+  if (!wrap) return;
+  wrap.querySelectorAll('.star').forEach(function(b){
+    var n = parseInt(b.getAttribute('data-star'), 10);
+    b.classList.toggle('on', n <= review.rating);
+    b.setAttribute('aria-pressed', String(n === review.rating));
+    b.classList.remove('pop');
+    if (popN && n === popN){
+      void b.offsetWidth;
+      b.classList.add('pop');
+    }
+  });
+  var txt = $('rvRatingTxt');
+  if (txt){
+    txt.textContent = review.rating ? (review.rating + '점 · ' + REVIEW_RATING_TXT[review.rating]) : '별점을 눌러 주세요';
+    txt.classList.toggle('on', review.rating > 0);
+  }
+}
+function renderReviewSizes(){
+  var wrap = $('rvSizeWrap');
+  if (!wrap) return;
+  if (review.sizeMode === 'fixed' && review.size){
+    wrap.innerHTML = '<div class="size-static"><span class="size-val">' + esc(review.size) + '</span><small>주문하신 사이즈</small></div>';
+    return;
+  }
+  wrap.innerHTML = '<div class="size-chips">' + REVIEW_SIZES.map(function(sz){
+    return '<button type="button" class="chip" data-rv-size="' + esc(sz) + '" aria-pressed="' + (review.size === sz) + '">' + esc(sz) + '</button>';
+  }).join('') + '</div>';
+  wrap.querySelectorAll('[data-rv-size]').forEach(function(b){
+    b.addEventListener('click', function(){
+      review.size = b.getAttribute('data-rv-size');
+      renderReviewSizes();
+      updateReviewSubmit();
+    });
+  });
+}
+function updateReviewSubmit(){
+  var btn = $('rvSubmit');
+  if (!btn) return;
+  btn.disabled = review.sending || !reviewValid();
+  btn.textContent = review.sending ? '보내는 중...' : '후기 남기기';
+}
+function buildReviewParams(r){
+  var params = new URLSearchParams();
+  var no = String(r.orderNo || '').trim();
+  if (no) params.set(REVIEW_ENTRIES.orderNo, no);
+  params.set(REVIEW_ENTRIES.name, String(r.name || '').trim());
+  params.set(REVIEW_ENTRIES.size, String(r.size || ''));
+  params.set(REVIEW_ENTRIES.rating, String(r.rating));
+  params.set(REVIEW_ENTRIES.content, String(r.content || '').trim());
+  return params;
+}
+function updateReviewOrderToggle(open){
+  var tg = $('rvOrderToggle'), box = $('rvOrderBox');
+  if (!tg || !box) return;
+  box.classList.toggle('open', !!open);
+  tg.setAttribute('aria-expanded', String(!!open));
+  $('rvOrderToggleTxt').textContent = open ? '주문번호 (선택)' : '주문번호 추가(선택)';
+}
+function openReview(opts){
+  opts = opts || {};
+  var fromOrder = !!opts.fromOrder;
+  var sizes = [];
+  var best = null;
+  if (fromOrder){
+    SIZES.forEach(function(s){
+      var q = state.qty[s.id] || 0;
+      if (q > 0){
+        sizes.push(s.name);
+        if (!best || q > best.q) best = { name: s.name, q: q };
+      }
+    });
+  }
+  var remembered = '';
+  try { remembered = localStorage.getItem('last_order_no') || ''; } catch(e){}
+  review.fromOrder = fromOrder;
+  review.orderedSizes = sizes;
+  review.rating = 0;
+  review.content = '';
+  review.name = fromOrder ? String(state.name || '').trim() : '';
+  review.size = (fromOrder && best) ? best.name : '';
+  review.sizeMode = (fromOrder && sizes.length === 1) ? 'fixed' : 'choose';
+  review.orderNo = remembered;
+  review.sending = false;
+  review.done = false;
+
+  var ov = $('reviewSheet');
+  ov.classList.remove('done');
+  ov.classList.add('open');
+  $('reviewFormView').hidden = false;
+  $('reviewDoneView').hidden = true;
+  $('rvContent').value = '';
+  $('rvName').value = review.name;
+  $('rvOrderNo').value = review.orderNo;
+  $('rvStatus').textContent = '';
+  updateReviewOrderToggle(!!review.orderNo);
+  renderReviewSizes();
+  updateReviewStars(0);
+  updateReviewSubmit();
+  document.documentElement.classList.add('locked');
+  ov.scrollTop = 0;
+}
+function closeReview(){
+  var ov = $('reviewSheet');
+  if (!ov || !ov.classList.contains('open')) return;
+  ov.classList.remove('open');
+  ov.classList.remove('done');
+  if (!$('doneSheet').classList.contains('open') && !$('sheet').classList.contains('open')){
+    document.documentElement.classList.remove('locked');
+  }
+}
+$('reviewLink').addEventListener('click', function(){
+  if (reviewSubmitted) return;
+  openReview({ fromOrder: true });
+});
+$('rvClose').addEventListener('click', closeReview);
+$('rvDoneClose').addEventListener('click', closeReview);
+$('rvContent').addEventListener('input', function(){
+  review.content = $('rvContent').value;
+  updateReviewSubmit();
+});
+$('rvName').addEventListener('input', function(){
+  review.name = $('rvName').value;
+  updateReviewSubmit();
+});
+$('rvOrderNo').addEventListener('input', function(){
+  review.orderNo = $('rvOrderNo').value;
+  updateReviewSubmit();
+});
+$('rvOrderToggle').addEventListener('click', function(){
+  var open = !$('rvOrderBox').classList.contains('open');
+  updateReviewOrderToggle(open);
+  if (open) $('rvOrderNo').focus();
+});
+$('rvSubmit').addEventListener('click', function(){
+  if (review.sending || !reviewValid()) return;
+  review.sending = true;
+  $('rvStatus').textContent = '';
+  updateReviewSubmit();
+  var params = buildReviewParams(review);
+  fetch(REVIEW_URL, { method:'POST', mode:'no-cors', body: params })
+    .then(function(){
+      review.sending = false;
+      var no = String(review.orderNo || '').trim();
+      if (no){
+        try { localStorage.setItem('last_order_no', no); } catch(e){}
+      }
+      review.done = true;
+      var ov = $('reviewSheet');
+      ov.classList.add('done');
+      $('reviewFormView').hidden = true;
+      $('reviewDoneView').hidden = false;
+      ov.scrollTop = 0;
+      reviewSubmitted = true;
+      var rl = $('reviewLink');
+      if (rl){
+        rl.textContent = '후기 남겨 주셨습니다';
+        rl.classList.add('is-done');
+        rl.setAttribute('aria-disabled', 'true');
+      }
+    })
+    .catch(function(){
+      review.sending = false;
+      $('rvStatus').textContent = '잠시 후 다시 시도해 주세요';
+      updateReviewSubmit();
+    });
+});
+$('rvStars').innerHTML = reviewStarsHTML();
+$('rvStars').addEventListener('click', function(e){
+  var b = (e.target && e.target.closest) ? e.target.closest('.star') : null;
+  if (!b) return;
+  var n = parseInt(b.getAttribute('data-star'), 10);
+  if (!(n >= 1 && n <= 5)) return;
+  review.rating = n;
+  updateReviewStars(n);
+  updateReviewSubmit();
 });
 
 (function init(){
