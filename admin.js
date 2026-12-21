@@ -1949,9 +1949,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           const dateEl = $('purchase-date'); if (dateEl) dateEl.value = kstDateString(new Date());
           const amtEl = $('purchase-amount'); if (amtEl) amtEl.value = '';
           const memoEl = $('purchase-memo'); if (memoEl) memoEl.value = '';
-          const cancel = $('purchase-cancel'); if (cancel) cancel.hidden = true;
+          const cancel = $('purchase-cancel'); if (cancel) { cancel.hidden = true; cancel.disabled = false; }
         }
         purchaseUi.busy = false;
+        const submitBtn = $('purchase-submit');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '사입 등록'; }
+        const cancelBtn = $('purchase-cancel');
+        if (cancelBtn && cancelBtn.hidden) cancelBtn.disabled = false;
         renderDashboard();
         showToast('사입 내역을 삭제했어요');
       } catch (e) {
