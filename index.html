@@ -601,7 +601,7 @@
       </div>
       <p class="cd-msg" id="cdMsg" role="status">잠시 후 토스 송금 화면으로 이동해요</p>
       <p class="cd-amt" id="cdAmount">0원</p>
-      <p class="cd-acct"><span>국민은행</span> <b id="cdAccountNo">2712******8649</b><span class="cd-holder" id="cdHolder">예금주 이*우</span></p>
+      <p class="cd-acct"><span>신한은행</span> <b id="cdAccountNo">1105****0324</b><span class="cd-holder" id="cdHolder">예금주 이*지</span></p>
       <a class="cd-fallback" id="cdFallback" href="#" hidden>토스가 자동으로 안 열렸다면 여기 누르기</a>
     </div>
     <div class="rcpt" id="doneSummary"></div>
@@ -714,7 +714,7 @@ var EXTRAS = [
  * 비어 있거나 실패하면 photos.json을 읽는다. */
 const PHOTO_API_URL = 'https://script.google.com/macros/s/AKfycbyoHFgyTESVaOitzLUGAuQ51pDIqc8y3m8el5yuKRKdKf_n6bPXdTtJVlkhHaOrxFnUEQ/exec';
 /* 입금 계좌 정보 · 토스 송금 딥링크 */
-const BANK_INFO = { bank: '국민은행', accountNo: '27120204188649', holder: '이진우' };
+const BANK_INFO = { bank: '신한은행', accountNo: '110539670324', holder: '이예지' };
 /* 화면 표시용 마스킹 (예금주·계좌번호) — 송금 링크에는 원본 계좌 사용 */
 function maskHolder(name) {
   var s = String(name || '').trim();
