@@ -526,6 +526,135 @@ function buildPickupSchedule(rows, todayKst, limit) {
   return { dateCount: map.size, items: items, max: max, total: total };
 }
 
+/* ----- 꽃 사입 내역 · 실제 순수익 (매출 − 사입비) ----- */
+
+/** 구매일 문자열을 "YYYY-MM-DD"로 정리 (못 읽으면 '') */
+function normalizePurchaseDate(text) {
+  const raw = String(text == null ? '' : text).trim();
+  const m = raw.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+  if (!m) return '';
+  return m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]);
+}
+
+/** 스냅샷 purchases 배열을 안전하게 정리: [{ id, date, amount, memo, createdAt }] */
+function normalizePurchases(list) {
+  const out = [];
+  const arr = Array.isArray(list) ? list : [];
+  for (let i = 0; i < arr.length; i++) {
+    const p = arr[i] || {};
+    const id = String(p.id == null ? '' : p.id).trim();
+    const date = normalizePurchaseDate(p.date);
+    const amount = Math.round(parseWon(p.amount));
+    const memo = String(p.memo == null ? '' : p.memo).trim();
+    const createdAt = normalizeSheetDateTime(p.createdAt);
+    if (!id && !date && !amount && !memo) continue;
+    out.push({ id: id, date: date, amount: amount, memo: memo, createdAt: createdAt });
+  }
+  return out;
+}
+
+/** 구매일 최신순, 같은 날은 등록일시 최신순 */
+function sortPurchases(purchases) {
+  const list = normalizePurchases(purchases);
+  list.sort(function (a, b) {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
+    return String(b.id).localeCompare(String(a.id));
+  });
+  return list;
+}
+
+/**
+ * 실제 순수익: 취소 주문을 뺀 매출 − 꽃 사입비.
+ * - 누적(total): 전체 주문 매출 − 전체 사입비
+ * - 이번 달(month): 주문일시가 이번 달 1일~오늘인 매출 − 구매일이 이번 달 1일~오늘인 사입비
+ */
+function computeProfit(rows, purchases, todayKst) {
+  const today = String(todayKst || kstDateString(new Date()));
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
+  const monthStart = m ? (m[1] + '-' + m[2] + '-01') : '';
+  const p = {
+    today: today, monthStart: monthStart,
+    totalRevenue: 0, totalPurchases: 0, totalProfit: 0,
+    monthRevenue: 0, monthPurchases: 0, monthProfit: 0,
+    purchaseCount: 0, monthPurchaseCount: 0,
+    excludedCancelledCount: 0, excludedCancelledAmount: 0,
+  };
+  const list = rows || [];
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i] || {};
+    const amt = Number(r.amount) || 0;
+    if (String(r.status == null ? '' : r.status).trim() === '취소') {
+      p.excludedCancelledCount += 1;
+      p.excludedCancelledAmount += amt;
+      continue;
+    }
+    p.totalRevenue += amt;
+    const d = rowOrderDate(r);
+    if (monthStart && d >= monthStart && d <= today) p.monthRevenue += amt;
+  }
+  const pur = normalizePurchases(purchases);
+  for (let j = 0; j < pur.length; j++) {
+    const x = pur[j];
+    p.totalPurchases += x.amount;
+    p.purchaseCount += 1;
+    if (monthStart && x.date && x.date >= monthStart && x.date <= today) {
+      p.monthPurchases += x.amount;
+      p.monthPurchaseCount += 1;
+    }
+  }
+  p.totalProfit = p.totalRevenue - p.totalPurchases;
+  p.monthProfit = p.monthRevenue - p.monthPurchases;
+  return p;
+}
+
+/** 사입 입력값 검증: 문제가 없으면 '' */
+function validatePurchaseInput(input) {
+  const x = input || {};
+  if (normalizeDateForInput(x.date) === '') return '구매일을 선택해 주세요.';
+  const raw = String(x.amount == null ? '' : x.amount).replace(/[,₩\s원]/g, '');
+  if (!/^\d+$/.test(raw)) return '구매금액은 1원 이상의 정수로 입력해 주세요.';
+  const amt = Number(raw);
+  if (!isFinite(amt) || amt <= 0) return '구매금액은 1원 이상의 정수로 입력해 주세요.';
+  if (amt > 100000000) return '구매금액이 너무 커요.';
+  if (String(x.memo == null ? '' : x.memo).trim().length > 200) return '메모는 200자 이내로 입력해 주세요.';
+  return '';
+}
+
+function purchaseAmountNumber(value) {
+  const raw = String(value == null ? '' : value).replace(/[,₩\s원]/g, '');
+  return /^\d+$/.test(raw) ? Number(raw) : 0;
+}
+
+/** Apps Script add_purchase 요청 본문 */
+function buildPurchaseAddPayload(code, input) {
+  const x = input || {};
+  return {
+    action: 'add_purchase',
+    code: String(code == null ? '' : code),
+    date: normalizeDateForInput(x.date),
+    amount: purchaseAmountNumber(x.amount),
+    memo: String(x.memo == null ? '' : x.memo).trim(),
+  };
+}
+
+/** Apps Script update_purchase 요청 본문 */
+function buildPurchaseUpdatePayload(code, id, input) {
+  const p = buildPurchaseAddPayload(code, input);
+  p.action = 'update_purchase';
+  p.id = String(id == null ? '' : id).trim();
+  return p;
+}
+
+/** Apps Script delete_purchase 요청 본문 */
+function buildPurchaseDeletePayload(code, id) {
+  return {
+    action: 'delete_purchase',
+    code: String(code == null ? '' : code),
+    id: String(id == null ? '' : id).trim(),
+  };
+}
+
 /** 검색·상태 필터·테스트 숨김을 적용하고 최신순으로 정렬한 목록 */
 function filterAndSortOrders(rows, opts) {
   const o = opts || {};
@@ -1090,6 +1219,14 @@ const AdminCore = {
   buildOrderDeleteRequestMessage: buildOrderDeleteRequestMessage,
   applyOrderEditToRow: applyOrderEditToRow,
   applyOrderEditResponseToRow: applyOrderEditResponseToRow,
+  normalizePurchaseDate: normalizePurchaseDate,
+  normalizePurchases: normalizePurchases,
+  sortPurchases: sortPurchases,
+  computeProfit: computeProfit,
+  validatePurchaseInput: validatePurchaseInput,
+  buildPurchaseAddPayload: buildPurchaseAddPayload,
+  buildPurchaseUpdatePayload: buildPurchaseUpdatePayload,
+  buildPurchaseDeletePayload: buildPurchaseDeletePayload,
 };
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -1184,6 +1321,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         showTab(initialTab);
         normalizeHash(initialTab);
         renderDashboard();
+        refreshPurchasesFromApi();
       } catch (err) {
         showLoginError(err && err.code === 'invalid_code' ? '코드가 맞지 않아요' : (err && err.message) || '확인하지 못했어요.');
       } finally {
@@ -1204,6 +1342,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           showTab(initialTab);
           normalizeHash(initialTab);
           renderDashboard();
+          refreshPurchasesFromApi();
           return;
         } catch (err) {
           try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
@@ -1223,6 +1362,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const s = $('search-input'); if (s) s.value = '';
       const t = $('show-tests'); if (t) t.checked = false;
       resetPhotos();
+      resetPurchaseForm();
       hideChartTip();
       showTab('summary');
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
@@ -1241,6 +1381,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const snapshot = await openWithHash(app.codeHash);
         app.snapshot = snapshot;
         renderDashboard();
+        refreshPurchasesFromApi();
         if (!$('panel-photos').hidden) await loadPhotos();
       } catch (err) {
         if (err && err.code === 'invalid_code') {
@@ -1370,6 +1511,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             ? '테스트·검증 행 ' + hc + '건은 빼고 계산했어요. (주문 탭의 ‘테스트·검증 행 보기’를 켜면 함께 보입니다)'
             : '테스트·검증 표시가 있는 행은 없어요.');
       }
+
+      const pdate = $('purchase-date');
+      if (pdate && !pdate.value) pdate.value = todayKst;
+      renderProfit(rows, todayKst);
+      renderPurchaseList();
 
       renderChartSection(rows, todayKst);
       renderSizeBars(rows);
@@ -1570,6 +1716,251 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + '<span class="pickup-count">' + it.count + '건</span>'
           + '</div>';
       }).join('');
+    }
+
+    /* ---------- 실제 순수익 · 꽃 사입 내역 ---------- */
+    const purchaseUi = { editingId: null, busy: false };
+
+    function snapshotPurchases() {
+      if (!app.snapshot) return [];
+      if (!Array.isArray(app.snapshot.purchases)) app.snapshot.purchases = [];
+      return app.snapshot.purchases;
+    }
+
+    function setProfitValue(id, amount, noteId, note) {
+      const el = $(id);
+      if (!el) return;
+      const n = Math.round(Number(amount) || 0);
+      el.innerHTML = escapeHtml(n.toLocaleString('ko-KR')) + '<small>원</small>';
+      el.classList.toggle('is-negative', n < 0);
+      el.classList.toggle('is-positive', n >= 0);
+      const noteEl = $(noteId);
+      if (noteEl) noteEl.textContent = note || '';
+    }
+
+    function renderProfit(rows, todayKst) {
+      const p = computeProfit(rows, snapshotPurchases(), todayKst);
+      setProfitValue('profit-month', p.monthProfit, 'profit-month-note',
+        '매출 ' + formatWon(p.monthRevenue) + ' − 사입비 ' + formatWon(p.monthPurchases));
+      setProfitValue('profit-total', p.totalProfit, 'profit-total-note',
+        '매출 ' + formatWon(p.totalRevenue) + ' − 사입비 ' + formatWon(p.totalPurchases));
+      const pv = $('profit-purchases');
+      if (pv) {
+        pv.textContent = formatWon(p.totalPurchases);
+        pv.classList.remove('is-negative', 'is-positive');
+      }
+      const pn = $('profit-purchases-note');
+      if (pn) pn.textContent = '이번 달 ' + formatWon(p.monthPurchases) + ' · ' + p.monthPurchaseCount + '건 / 전체 ' + p.purchaseCount + '건';
+      const cap = $('profit-cap');
+      if (cap) cap.textContent = todayKst ? ('이번 달 ' + todayKst.slice(5).replace('-', '.') + ' 기준') : '';
+    }
+
+    function renderPurchaseList() {
+      const listEl = $('purchase-list');
+      if (!listEl) return;
+      const items = sortPurchases(snapshotPurchases());
+      const cap = $('purchase-count');
+      if (cap) {
+        let total = 0;
+        for (let i = 0; i < items.length; i++) total += items[i].amount;
+        cap.textContent = items.length ? '총 ' + items.length + '건 · ' + formatWon(total) : '총 0건';
+      }
+      if (!items.length) {
+        listEl.innerHTML = '<div class="purchase-empty">아직 입력한 사입 내역이 없어요. 위에서 구매일과 금액을 적어 주세요.</div>';
+        return;
+      }
+      listEl.innerHTML = items.map(function (x) {
+        const editing = purchaseUi.editingId === x.id;
+        const dateLabel = x.date ? formatKoreanDay(x.date) : '날짜 없음';
+        return '<div class="purchase-row' + (editing ? ' is-editing' : '') + '" data-purchase-id="' + escapeHtml(x.id) + '">'
+          + '<span class="purchase-date">' + escapeHtml(dateLabel) + '</span>'
+          + '<span class="purchase-amount">' + escapeHtml(formatWon(x.amount)) + '</span>'
+          + '<span class="purchase-memo">' + (x.memo ? escapeHtml(x.memo) : '<em>메모 없음</em>') + '</span>'
+          + '<span class="purchase-btns">'
+          + '<button type="button" class="purchase-btn purchase-btn-edit" data-purchase-action="edit" data-id="' + escapeHtml(x.id) + '"'
+          + (purchaseUi.busy ? ' disabled' : '') + '>수정</button>'
+          + '<button type="button" class="purchase-btn purchase-btn-delete" data-purchase-action="delete" data-id="' + escapeHtml(x.id) + '"'
+          + (purchaseUi.busy ? ' disabled' : '') + '>삭제</button>'
+          + '</span></div>';
+      }).join('');
+    }
+
+    function setPurchaseError(message) {
+      const el = $('purchase-error');
+      if (!el) return;
+      if (!message) { el.hidden = true; el.textContent = ''; return; }
+      el.textContent = message;
+      el.hidden = false;
+    }
+
+    function setPurchaseBusy(busy, label) {
+      purchaseUi.busy = !!busy;
+      const btn = $('purchase-submit');
+      if (btn) {
+        btn.disabled = !!busy;
+        btn.textContent = busy ? (label || '처리 중…') : (purchaseUi.editingId ? '수정 저장' : '사입 등록');
+      }
+      const cancel = $('purchase-cancel');
+      if (cancel) cancel.disabled = !!busy;
+      renderPurchaseList();
+    }
+
+    function resetPurchaseForm() {
+      purchaseUi.editingId = null;
+      purchaseUi.busy = false;
+      setPurchaseError('');
+      const dateEl = $('purchase-date');
+      if (dateEl) dateEl.value = kstDateString(new Date());
+      const amtEl = $('purchase-amount');
+      if (amtEl) amtEl.value = '';
+      const memoEl = $('purchase-memo');
+      if (memoEl) memoEl.value = '';
+      const btn = $('purchase-submit');
+      if (btn) { btn.disabled = false; btn.textContent = '사입 등록'; }
+      const cancel = $('purchase-cancel');
+      if (cancel) { cancel.hidden = true; cancel.disabled = false; }
+      renderPurchaseList();
+    }
+
+    function startEditPurchase(id) {
+      const item = sortPurchases(snapshotPurchases()).find(function (x) { return x.id === id; });
+      if (!item) return;
+      purchaseUi.editingId = item.id;
+      purchaseUi.busy = false;
+      setPurchaseError('');
+      const dateEl = $('purchase-date'); if (dateEl) dateEl.value = item.date || kstDateString(new Date());
+      const amtEl = $('purchase-amount'); if (amtEl) amtEl.value = String(item.amount || '');
+      const memoEl = $('purchase-memo'); if (memoEl) memoEl.value = item.memo || '';
+      const btn = $('purchase-submit'); if (btn) { btn.disabled = false; btn.textContent = '수정 저장'; }
+      const cancel = $('purchase-cancel'); if (cancel) { cancel.hidden = false; cancel.disabled = false; }
+      renderPurchaseList();
+      if (amtEl) { try { amtEl.focus({ preventScroll: true }); amtEl.select(); } catch (e) { amtEl.focus(); } }
+    }
+
+    function purchaseApiReady() {
+      return !!String(PHOTO_API_URL == null ? '' : PHOTO_API_URL).trim() && !!(app.code || app.codeHash);
+    }
+
+    /* 브라우저는 CORS preflight를 피하려고 text/plain으로 JSON 문자열을 보낸다. */
+    async function purchaseApiPost(payload) {
+      const body = Object.assign({}, payload);
+      if (!body.code && app.codeHash) body.codeHash = app.codeHash;
+      let res;
+      try {
+        res = await fetch(PHOTO_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body),
+          redirect: 'follow',
+        });
+      } catch (e) {
+        throw new Error('인터넷 연결을 확인하고 다시 시도해 주세요.');
+      }
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!data) {
+        if (!res.ok) throw new Error('Apps Script에 연결하지 못했어요. (' + res.status + ')');
+        throw new Error('Apps Script 응답을 읽지 못했어요. 배포 주소를 확인해 주세요.');
+      }
+      if (data.ok !== true) throw new Error(data.error || '요청을 처리하지 못했어요.');
+      return data;
+    }
+
+    /** 저장된 스냅샷과 별개로 Apps Script의 최신 사입 내역을 바로 받아 온다(있으면). */
+    async function refreshPurchasesFromApi() {
+      if (!String(PHOTO_API_URL == null ? '' : PHOTO_API_URL).trim()) return;
+      if (!app.codeHash) return;
+      try {
+        const sep = PHOTO_API_URL.indexOf('?') === -1 ? '?' : '&';
+        const url = PHOTO_API_URL + sep + 'mode=purchases&codeHash=' + encodeURIComponent(app.codeHash) + '&ts=' + Date.now();
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.ok === true && Array.isArray(data.items) && app.snapshot) {
+          app.snapshot.purchases = data.items;
+          renderProfit(app.visibleRows || [], app.todayKst || kstDateString(new Date()));
+          renderPurchaseList();
+        }
+      } catch (e) { /* 오프라인이면 스냅샷의 사입 내역을 그대로 둔다 */ }
+    }
+
+    async function handlePurchaseSubmit(ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (purchaseUi.busy) return;
+      const date = ($('purchase-date') && $('purchase-date').value) || '';
+      const amount = ($('purchase-amount') && $('purchase-amount').value) || '';
+      const memo = ($('purchase-memo') && $('purchase-memo').value) || '';
+      const input = { date: date, amount: amount, memo: memo };
+      const err = validatePurchaseInput(input);
+      if (err) { setPurchaseError(err); showToast(err); return; }
+      if (!purchaseApiReady()) {
+        setPurchaseError('사입 내역을 저장할 수 없어요. 코드로 다시 로그인해 주세요.');
+        return;
+      }
+      setPurchaseError('');
+      const editing = purchaseUi.editingId;
+      setPurchaseBusy(true, editing ? '저장 중…' : '등록 중…');
+      try {
+        const payload = editing
+          ? buildPurchaseUpdatePayload(app.code || '', editing, input)
+          : buildPurchaseAddPayload(app.code || '', input);
+        const data = await purchaseApiPost(payload);
+        if (!data.item || !data.item.id) throw new Error('저장 결과를 받지 못했어요.');
+        const item = normalizePurchases([data.item])[0] || data.item;
+        const list = snapshotPurchases().filter(function (x) { return x && x.id !== item.id; });
+        list.push(item);
+        app.snapshot.purchases = list;
+        purchaseUi.editingId = null;
+        purchaseUi.busy = false;
+        const dateEl = $('purchase-date'); if (dateEl) dateEl.value = kstDateString(new Date());
+        const amtEl = $('purchase-amount'); if (amtEl) amtEl.value = '';
+        const memoEl = $('purchase-memo'); if (memoEl) memoEl.value = '';
+        const btn = $('purchase-submit'); if (btn) { btn.disabled = false; btn.textContent = '사입 등록'; }
+        const cancel = $('purchase-cancel'); if (cancel) { cancel.hidden = true; cancel.disabled = false; }
+        renderDashboard();
+        showToast(editing ? '사입 내역을 수정했어요' : '사입을 등록했어요');
+      } catch (e2) {
+        purchaseUi.busy = false;
+        const message = (e2 && e2.message) || '사입 내역을 저장하지 못했어요.';
+        setPurchaseError(message);
+        setPurchaseBusy(false);
+        showToast(editing ? '사입 내역을 수정하지 못했어요.' : '사입을 등록하지 못했어요.');
+      }
+    }
+
+    async function handlePurchaseDelete(id) {
+      if (purchaseUi.busy) return;
+      const item = sortPurchases(snapshotPurchases()).find(function (x) { return x.id === id; });
+      if (!item) return;
+      const label = (item.date ? formatKoreanDay(item.date) : '날짜 없음') + ' ' + formatWon(item.amount)
+        + (item.memo ? ' (' + item.memo + ')' : '');
+      if (!window.confirm(label + ' 사입 내역을 삭제할까요? 되돌릴 수 없어요.')) return;
+      if (!purchaseApiReady()) {
+        setPurchaseError('사입 내역을 삭제할 수 없어요. 코드로 다시 로그인해 주세요.');
+        return;
+      }
+      setPurchaseError('');
+      setPurchaseBusy(true, '삭제 중…');
+      try {
+        await purchaseApiPost(buildPurchaseDeletePayload(app.code || '', id));
+        app.snapshot.purchases = snapshotPurchases().filter(function (x) { return x && x.id !== id; });
+        if (purchaseUi.editingId === id) {
+          purchaseUi.editingId = null;
+          const dateEl = $('purchase-date'); if (dateEl) dateEl.value = kstDateString(new Date());
+          const amtEl = $('purchase-amount'); if (amtEl) amtEl.value = '';
+          const memoEl = $('purchase-memo'); if (memoEl) memoEl.value = '';
+          const cancel = $('purchase-cancel'); if (cancel) cancel.hidden = true;
+        }
+        purchaseUi.busy = false;
+        renderDashboard();
+        showToast('사입 내역을 삭제했어요');
+      } catch (e) {
+        purchaseUi.busy = false;
+        const message = (e && e.message) || '사입 내역을 삭제하지 못했어요.';
+        setPurchaseError(message);
+        setPurchaseBusy(false);
+        showToast('사입 내역을 삭제하지 못했어요.');
+      }
     }
 
     function renderOrders(list, allRows, visibleRows, hiddenCount) {
@@ -2664,6 +3055,23 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const rowEl = ev.target.closest ? ev.target.closest('.order-row') : null;
         if (rowEl) { ev.preventDefault(); toggleRow(rowEl); }
       });
+
+      /* 꽃 사입 내역 입력·수정·삭제 */
+      const purchaseForm = $('purchase-form');
+      if (purchaseForm) purchaseForm.addEventListener('submit', handlePurchaseSubmit);
+      const purchaseCancel = $('purchase-cancel');
+      if (purchaseCancel) purchaseCancel.addEventListener('click', resetPurchaseForm);
+      const purchaseListEl = $('purchase-list');
+      if (purchaseListEl) {
+        purchaseListEl.addEventListener('click', function (ev) {
+          const btn = ev.target.closest ? ev.target.closest('button[data-purchase-action]') : null;
+          if (!btn) return;
+          const action = btn.getAttribute('data-purchase-action');
+          const id = btn.getAttribute('data-id');
+          if (action === 'edit') startEditPurchase(id);
+          else if (action === 'delete') handlePurchaseDelete(id);
+        });
+      }
 
       /* 주문 수정·삭제 바텀시트 */
       const oeSheet = $('order-edit-sheet');
