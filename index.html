@@ -247,6 +247,9 @@
   .done-in .rcpt{margin:0 0 18px}
   #doneLater{margin-top:6px}
   #donePay:disabled{opacity:.7}
+  #donePaid{display:block;width:100%;height:52px;margin-top:10px;border-radius:16px;border:1.5px solid var(--accent-line);background:var(--accent-weak);color:var(--accent-deep);font-family:inherit;font-size:16px;font-weight:700;letter-spacing:-.3px;cursor:pointer;transition:background .15s,transform .1s}
+  #donePaid:active{background:#D5E6FF;transform:scale(.985)}
+  .pay-warn{margin:12px 0 6px;padding:12px 14px;border-radius:12px;background:#FFF3F3;border:1px solid #FECACA;color:#D92D20;font-size:13px;font-weight:600;line-height:1.45;text-align:center;word-break:keep-all}
   .big{display:block;width:100%;height:58px;font-size:17px;font-weight:700;letter-spacing:-.3px;border:none;border-radius:16px;cursor:pointer;transition:background .15s,transform .1s}
   .big:active{transform:scale(.985)}
   .reviewbtn{
@@ -424,6 +427,7 @@
   .finish-head .check{margin-bottom:16px}
   .finish-head h2{font-size:24px;font-weight:800;letter-spacing:-.7px;margin:0 0 8px}
   .finish-head p{font-size:15px;color:var(--sub);letter-spacing:-.2px;line-height:1.5;margin:0}
+  .finish-head .finish-warn{margin:10px 0 0;font-size:13px;font-weight:600;line-height:1.45;color:#D92D20;letter-spacing:-.2px;word-break:keep-all}
   .finish-choices{display:flex;flex-direction:column;gap:10px}
   .choice{
     display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:14px 16px;border:none;border-radius:18px;
@@ -592,8 +596,8 @@
   <canvas id="confetti" aria-hidden="true"></canvas>
   <div class="done-in">
     <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-    <h3 id="doneTitle">주문이 접수됐어요</h3>
-    <p class="done-sub">주문 내용을 확인한 뒤 연락드릴게요.</p>
+    <h3 id="doneTitle">송금을 완료해 주세요</h3>
+    <p class="done-sub">입금 확인 후 주문이 최종 확정돼요.</p>
     <div class="toss-go" id="tossGo">
       <div class="cd-ring" id="cdRing" aria-hidden="true">
         <svg viewBox="0 0 100 100"><circle class="cd-track" cx="50" cy="50" r="44"/><circle class="cd-bar" id="cdBar" cx="50" cy="50" r="44"/></svg>
@@ -606,6 +610,8 @@
     </div>
     <div class="rcpt" id="doneSummary"></div>
     <button type="button" class="primary big" id="donePay">0원 결제하기</button>
+    <button type="button" id="donePaid">송금했어요</button>
+    <div class="pay-warn">⚠️ 입금이 확인되지 않는 경우 주문이 확정되지 않으니, 이 점 양해 부탁드립니다.</div>
     <button type="button" class="linkbtn" id="doneLater">결제는 나중에 할게요</button>
   </div>
 </div>
@@ -615,7 +621,8 @@
     <div class="finish-head">
       <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <h2 id="finishTitle">주문이 접수됐어요</h2>
-      <p>꽃 준비되면 픽업 시간에 맞춰 드릴게요</p>
+      <p id="finishSub">꽃 준비되면 픽업 시간에 맞춰 드릴게요</p>
+      <p class="finish-warn" id="finishWarn" hidden>입금이 확인되지 않는 경우 주문이 확정되지 않습니다.</p>
     </div>
     <div class="finish-choices">
       <button type="button" class="choice" id="finishReview">
@@ -1755,9 +1762,15 @@ function openDone(){
   startTossCountdown(totalPrice());
 }
 
-function openFinish(){
+function openFinish(mode){
   stopConfetti();
   stopTossCountdown();
+  var paid = (mode === 'paid');
+  $('finishTitle').textContent = paid ? '입금 확인 후 확정돼요' : '주문이 임시 접수됐어요';
+  $('finishSub').textContent = paid
+    ? '송금해 주셔서 감사해요. 입금 확인 후 픽업 시간에 맞춰 준비해 드릴게요.'
+    : '입금이 확인되어야 주문이 확정돼요. 픽업 전까지 송금해 주세요.';
+  $('finishWarn').hidden = !paid;
   $('doneSheet').classList.remove('open');
   var fs = $('finishSheet');
   fs.classList.remove('open');
@@ -1851,8 +1864,12 @@ $('sendOrder').addEventListener('click', function(){
   sendOrder('sendOrder', 'status', '주문 보내기', '전송이 잘 안 됐어요. 아래 전체 선택으로 주문서를 복사해 카톡이나 문자로 보내 주세요.');
 });
 $('donePay').addEventListener('click', payTossNow);
+$('donePaid').addEventListener('click', function(){
+  stopTossCountdown();
+  openFinish('paid');
+});
 $('doneLater').addEventListener('click', function(){
-  openFinish();
+  openFinish('later');
 });
 $('finishReview').addEventListener('click', function(){
   openReview({ fromOrder: true });
