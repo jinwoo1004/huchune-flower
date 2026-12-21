@@ -99,7 +99,7 @@
   }
   .freshness.stale{background:var(--warn-bg);color:var(--warn-ink);box-shadow:inset 0 0 0 1px var(--warn-line)}
 
-  .main{max-width:1040px;margin:0 auto;padding:16px 20px calc(48px + env(safe-area-inset-bottom))}
+  .main{max-width:1040px;margin:0 auto;padding:16px 20px calc(132px + env(safe-area-inset-bottom))}
 
   /* 탭 — 상단 고정, 폭 가득 밑줄형 세그먼트 (탭 = 한 페이지) */
   .tabs{max-width:1040px;margin:0 auto;padding:0 20px;display:flex;border-bottom:1px solid var(--line-strong)}
@@ -375,7 +375,7 @@
   .photo-bar button{border:none;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff;white-space:nowrap}
   .photo-bar button.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
   .toast{
-    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(8px);
+    position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
     background:var(--ink);color:#fff;font-size:13.5px;font-weight:600;padding:11px 16px;border-radius:14px;
     opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:60;
     max-width:min(92vw,480px);text-align:center;line-height:1.45;
@@ -470,25 +470,12 @@
   .profit-note{font-size:11.5px;color:var(--hint);letter-spacing:-.1px;line-height:1.45;margin-top:5px}
 
   .purchase-card{background:var(--fill);border-radius:20px;padding:16px 16px 12px;margin:0 0 14px}
-  .purchase-form{margin-top:12px;background:#fff;border-radius:16px;padding:12px}
-  .purchase-fields{display:grid;grid-template-columns:150px 170px minmax(0,1fr);gap:8px}
-  .purchase-field{display:block;min-width:0}
-  .purchase-field span{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:0 0 5px;letter-spacing:-.1px}
-  .purchase-field input{
-    width:100%;height:44px;border:1.5px solid transparent;border-radius:12px;background:var(--fill);
-    padding:0 12px;font-size:15px;font-weight:600;letter-spacing:-.2px;outline:none;
-  }
-  .purchase-field input:focus{border-color:var(--accent);background:#fff}
-  .purchase-field input::placeholder{color:var(--hint);font-weight:500}
-  .purchase-actions{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
-  .purchase-actions .btn{min-width:112px}
-  #purchase-error{margin:10px 0 0}
+  #purchase-error{margin:14px 0 0}
   .purchase-list{display:flex;flex-direction:column;gap:6px;margin-top:12px}
   .purchase-row{
     display:grid;grid-template-columns:132px 108px minmax(0,1fr) auto;align-items:center;gap:10px;
     background:#fff;border-radius:14px;padding:10px 12px;
   }
-  .purchase-row.is-editing{box-shadow:inset 0 0 0 1.5px var(--accent)}
   .purchase-date{font-size:12.5px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
   .purchase-amount{font-size:14.5px;font-weight:800;color:var(--ink);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .purchase-memo{font-size:12.5px;color:var(--sub);min-width:0;overflow-wrap:anywhere;letter-spacing:-.1px}
@@ -503,7 +490,110 @@
   .purchase-btn-delete{background:var(--err-bg);color:var(--err-ink)}
   .purchase-btn-delete:hover:not(:disabled){background:#FFE3E5}
   .purchase-btn:disabled{opacity:.5;cursor:default}
-  .purchase-empty{font-size:13px;color:var(--muted);text-align:center;padding:18px 0 12px;letter-spacing:-.1px}
+  .purchase-empty{font-size:13px;color:var(--muted);text-align:center;padding:18px 0 12px;letter-spacing:-.1px;line-height:1.55}
+  .purchase-empty b{font-weight:700;color:var(--sub)}
+
+  /* ===== 하단 고정 구매내역 버튼 (토스 스타일) ===== */
+  .purchase-bar{
+    position:fixed;left:0;right:0;bottom:0;z-index:14;pointer-events:none;
+    padding:26px 20px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top,#fff 0%,#fff 56%,rgba(255,255,255,0.92) 72%,rgba(255,255,255,0) 100%);
+  }
+  .purchase-bar-in{max-width:1040px;margin:0 auto;pointer-events:auto}
+  .purchase-bar-btn{
+    display:flex;align-items:center;justify-content:center;width:100%;height:58px;
+    border:none;border-radius:16px;background:var(--accent);color:#fff;
+    font-size:17px;font-weight:700;letter-spacing:-0.3px;cursor:pointer;
+    box-shadow:0 12px 26px -14px rgba(49,130,246,.8);
+    transition:background .15s,transform .1s;
+  }
+  .purchase-bar-btn:hover{background:var(--accent-deep)}
+  .purchase-bar-btn:active{transform:scale(.985)}
+
+  /* ===== 구매내역 전체 페이지 (주문하기 화면 톤) ===== */
+  body.pp-open{overflow:hidden}
+  .pp-overlay{
+    position:fixed;inset:0;z-index:45;background:#fff;overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    animation:ppIn .26s cubic-bezier(.22,.8,.3,1) both;
+  }
+  @keyframes ppIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .pp-in{width:100%;max-width:520px;margin:0 auto;min-height:100%;min-height:100dvh;display:flex;flex-direction:column}
+  .pp-top{
+    position:sticky;top:0;z-index:2;display:flex;align-items:center;
+    height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;
+    background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  }
+  .pp-back{
+    width:44px;height:44px;margin-left:4px;border:none;background:none;border-radius:12px;
+    display:grid;place-items:center;color:var(--ink);cursor:pointer;flex:0 0 auto;
+    transition:background .15s,transform .1s;
+  }
+  .pp-back:active{background:var(--fill);transform:scale(.94)}
+  .pp-back svg{width:24px;height:24px;display:block}
+  .pp-top-title{flex:1;min-width:0;text-align:center;font-size:16px;font-weight:700;letter-spacing:-.3px;pointer-events:none;white-space:nowrap}
+  .pp-top::after{content:"";flex:0 0 auto;width:44px;margin-right:4px}
+  .pp-form{flex:1;display:flex;flex-direction:column;min-width:0}
+  .pp-body{flex:1;padding:10px 20px 28px;min-width:0}
+  .pp-overline{font-size:14px;font-weight:700;color:var(--accent);margin:12px 0 0;letter-spacing:-.2px}
+  .pp-title{font-size:27px;font-weight:800;letter-spacing:-.7px;line-height:1.3;margin:6px 0 8px}
+  .pp-sub{font-size:14.5px;color:var(--sub);letter-spacing:-.2px;line-height:1.5;margin:0 0 28px}
+  .pf-field{margin:0 0 22px;min-width:0}
+  .pf-label{display:flex;align-items:baseline;font-size:14px;font-weight:700;color:var(--text-mid);letter-spacing:-.2px;margin:0 0 8px}
+  .pf-label em{font-style:normal;font-size:12px;font-weight:700;color:var(--hint);margin-left:5px}
+  .pf-input{
+    display:block;width:100%;max-width:100%;min-width:0;height:56px;box-sizing:border-box;
+    border:1.5px solid transparent;border-radius:16px;background:var(--fill);
+    padding:0 18px;font-size:17px;font-weight:700;letter-spacing:-.3px;color:var(--ink);
+    outline:none;-webkit-appearance:none;appearance:none;text-align:left;
+    transition:border-color .15s,background .15s;
+  }
+  .pf-input::placeholder{color:var(--hint);font-weight:500}
+  .pf-input:focus{border-color:var(--accent);background:#fff}
+  /* iOS Safari date 인풋: 커스텀 표시 레이어 위에 투명 네이티브 인풋을 얹어 넘침을 원천 차단 */
+  .pf-date-wrap{
+    position:relative;display:flex;align-items:center;width:100%;max-width:100%;min-width:0;
+    height:56px;border-radius:16px;background:var(--fill);overflow:hidden;box-sizing:border-box;
+    border:1.5px solid transparent;transition:border-color .15s,background .15s;
+  }
+  .pf-date-wrap:focus-within{border-color:var(--accent);background:#fff}
+  .pf-date-display{
+    flex:1 1 auto;min-width:0;padding:0 52px 0 18px;font-size:17px;font-weight:700;letter-spacing:-.3px;
+    color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+    font-variant-numeric:tabular-nums;
+  }
+  .pf-date-display.is-empty{color:var(--hint);font-weight:500}
+  .pf-date-ico{position:absolute;right:16px;top:50%;width:22px;height:22px;margin-top:-11px;color:var(--sub);pointer-events:none}
+  .pf-date-native{
+    position:absolute;left:0;top:0;right:0;bottom:0;display:block;
+    width:100%;max-width:100%;min-width:0;height:100%;margin:0;padding:0;border:0;
+    box-sizing:border-box;opacity:0;-webkit-appearance:none;appearance:none;background:transparent;
+    font-size:16px;color:transparent;text-align:left;cursor:pointer;
+  }
+  .pf-date-native::-webkit-date-and-time-value{text-align:left}
+  .pf-date-native::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+  .pf-amount-wrap{position:relative;width:100%;max-width:100%;min-width:0}
+  .pf-amount-wrap input{padding-right:46px;font-variant-numeric:tabular-nums}
+  .pf-amount-wrap input[type=number]{-webkit-appearance:none;appearance:none;-moz-appearance:textfield;text-align:left}
+  .pf-amount-wrap input::-webkit-outer-spin-button,
+  .pf-amount-wrap input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .pf-unit{position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:17px;font-weight:700;color:var(--sub);pointer-events:none}
+  .pp-bar{
+    position:sticky;bottom:0;z-index:2;background:#fff;border-top:1px solid var(--line);
+    padding:12px 20px calc(12px + env(safe-area-inset-bottom));
+  }
+  .pp-bar-in{max-width:480px;margin:0 auto;display:flex;gap:8px}
+  .pp-bar .cta{
+    height:58px;border:none;border-radius:16px;font-family:inherit;font-size:17px;font-weight:700;
+    letter-spacing:-.3px;cursor:pointer;transition:background .15s,transform .1s;
+  }
+  .pp-bar .cta:active:not(:disabled){transform:scale(.985)}
+  .pp-bar .pp-submit{flex:1;min-width:0;background:var(--accent);color:#fff}
+  .pp-bar .pp-submit:hover:not(:disabled){background:var(--accent-deep)}
+  .pp-bar .pp-submit:disabled{background:var(--disabled);color:#fff;cursor:default}
+  .pp-bar .pp-delete{flex:0 0 104px;background:var(--err-bg);color:var(--err-ink);font-size:16px}
+  .pp-bar .pp-delete:hover:not(:disabled){background:#FFE3E5}
+  .pp-bar .pp-delete:disabled{opacity:.5;cursor:default}
 
   /* ===== 반응형 ===== */
   @media (max-width: 860px){
@@ -511,8 +601,6 @@
     .split{grid-template-columns:minmax(0,1fr)}
     .profit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .profit-tile-main{grid-column:1 / -1}
-    .purchase-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .purchase-field-memo{grid-column:1 / -1}
   }
   @media (max-width: 820px){
     .orders-head{display:none}
@@ -579,10 +667,6 @@
     .profit-tile-main{grid-column:auto}
     .profit-value{font-size:23px}
     .purchase-card{padding:14px 12px 10px;margin:0 0 10px}
-    .purchase-form{padding:10px}
-    .purchase-fields{grid-template-columns:minmax(0,1fr);gap:8px}
-    .purchase-field-memo{grid-column:auto}
-    .purchase-actions .btn{flex:1;min-width:0}
     .purchase-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px}
     .purchase-date{grid-column:1;grid-row:1}
     .purchase-amount{grid-column:2;grid-row:1}
@@ -722,27 +806,6 @@
           </div>
           <span class="card-cap" id="purchase-count">총 0건</span>
         </div>
-        <form id="purchase-form" class="purchase-form" autocomplete="off" novalidate>
-          <div class="purchase-fields">
-            <label class="purchase-field">
-              <span>구매일</span>
-              <input id="purchase-date" name="purchase-date" type="date" required>
-            </label>
-            <label class="purchase-field">
-              <span>구매금액 (원)</span>
-              <input id="purchase-amount" name="purchase-amount" type="number" inputmode="numeric" min="1" step="1" placeholder="예: 45000">
-            </label>
-            <label class="purchase-field purchase-field-memo">
-              <span>메모 (선택)</span>
-              <input id="purchase-memo" name="purchase-memo" type="text" maxlength="200" placeholder="예: 고속터미널 장미·유칼립투스">
-            </label>
-          </div>
-          <div id="purchase-error" class="oe-error" role="alert" hidden></div>
-          <div class="purchase-actions">
-            <button type="submit" id="purchase-submit" class="btn btn-primary">사입 등록</button>
-            <button type="button" id="purchase-cancel" class="btn btn-ghost" hidden>수정 취소</button>
-          </div>
-        </form>
         <div id="purchase-list" class="purchase-list"></div>
       </section>
 
@@ -848,7 +911,7 @@
         각 주문의 <b>수정</b>을 누르면 상태·픽업 일시·받는분·수량을 바꾸거나 주문을 삭제할 수 있어요.<br>
         구글 시트 연동 주소가 연결되면 바로 반영되고, 연결 전에는 피클에게 보낼 요청 문구를 만들어 드려요.
         연락처는 뒤 4자리만 보관하고, 하루가 지난 주문은 받는분 이름과 메시지를 가려 둡니다.
-        꽃 사입 내역은 <b>요약</b> 탭에서 입력하고, 실제 순수익(매출 − 사입비)은 요약 탭 위쪽에서 확인해요.
+        꽃 사입 내역은 아래 <b>구매내역</b> 버튼을 눌러 입력하고, 실제 순수익(매출 − 사입비)은 요약 탭 위쪽에서 확인해요.
       </p>
     </div>
 
@@ -880,6 +943,13 @@
       </div>
     </div>
   </main>
+
+  <!-- 하단 고정 구매내역 버튼 (토스 스타일) -->
+  <div id="purchase-bar" class="purchase-bar">
+    <div class="purchase-bar-in">
+      <button type="button" id="purchase-open" class="purchase-bar-btn" aria-haspopup="dialog" aria-controls="purchase-page">구매내역</button>
+    </div>
+  </div>
 </section>
 
 <div id="order-edit-backdrop" class="sheet-backdrop" hidden></div>
@@ -893,6 +963,55 @@
 </section>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 구매내역 전체 페이지 (꽃 사입 입력·수정) -->
+<div id="purchase-page" class="pp-overlay" role="dialog" aria-modal="true" aria-labelledby="purchase-page-title" hidden>
+  <div class="pp-in">
+    <div class="pp-top">
+      <button type="button" id="purchase-page-close" class="pp-back" aria-label="뒤로">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <span class="pp-top-title">구매내역</span>
+    </div>
+    <form id="purchase-form" class="pp-form" autocomplete="off" novalidate>
+      <div class="pp-body">
+        <p class="pp-overline">꽃 사입 내역</p>
+        <h2 id="purchase-page-title" class="pp-title">꽃 사입 내역을 적어 주세요</h2>
+        <p id="purchase-page-sub" class="pp-sub">구매일과 금액을 적으면 실제 순수익에 바로 반영돼요.</p>
+
+        <div class="pf-field">
+          <label class="pf-label" for="purchase-date">구매일</label>
+          <div class="pf-date-wrap">
+            <span class="pf-date-display" id="purchase-date-display">날짜를 선택해 주세요</span>
+            <svg class="pf-date-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
+            <input id="purchase-date" name="purchase-date" class="pf-date-native" type="date" required aria-label="구매일">
+          </div>
+        </div>
+
+        <div class="pf-field">
+          <label class="pf-label" for="purchase-amount">구매금액 (원)</label>
+          <div class="pf-amount-wrap">
+            <input id="purchase-amount" name="purchase-amount" class="pf-input" type="number" inputmode="numeric" min="1" step="1" placeholder="45000" autocomplete="off">
+            <span class="pf-unit" aria-hidden="true">원</span>
+          </div>
+        </div>
+
+        <div class="pf-field">
+          <label class="pf-label" for="purchase-memo">메모 <em>선택</em></label>
+          <input id="purchase-memo" name="purchase-memo" class="pf-input" type="text" maxlength="200" placeholder="예: 고속터미널 장미·유칼립투스" autocomplete="off">
+        </div>
+
+        <div id="purchase-error" class="oe-error" role="alert" hidden></div>
+      </div>
+      <div class="pp-bar">
+        <div class="pp-bar-in">
+          <button type="button" id="purchase-delete" class="cta pp-delete" hidden>삭제하기</button>
+          <button type="submit" id="purchase-submit" class="cta pp-submit">등록하기</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
 
 <script src="admin.js" defer></script>
 </body>

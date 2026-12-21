@@ -219,6 +219,15 @@ function formatKoreanDay(dateStr) {
   return dateStr + ' (' + wd + ')';
 }
 
+/** "2026-12-21" → "2026년 12월 21일 (월)" (구매내역 입력 화면 표시용) */
+function formatPurchaseDateKo(dateStr) {
+  const d = normalizeDateForInput(dateStr);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  if (!m) return '';
+  const wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  return m[1] + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일 (' + wd + ')';
+}
+
 /** 화면 표시용 금액: 32000 → "32,000원" */
 function formatWon(value) {
   const n = Number(value);
@@ -1154,6 +1163,7 @@ const AdminCore = {
   kstDateString: kstDateString,
   formatKstDateTime: formatKstDateTime,
   formatKoreanDay: formatKoreanDay,
+  formatPurchaseDateKo: formatPurchaseDateKo,
   formatWon: formatWon,
   escapeHtml: escapeHtml,
   compactText: compactText,
@@ -1362,7 +1372,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const s = $('search-input'); if (s) s.value = '';
       const t = $('show-tests'); if (t) t.checked = false;
       resetPhotos();
-      resetPurchaseForm();
+      closePurchasePage();
       hideChartTip();
       showTab('summary');
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
@@ -1512,8 +1522,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             : '테스트·검증 표시가 있는 행은 없어요.');
       }
 
-      const pdate = $('purchase-date');
-      if (pdate && !pdate.value) pdate.value = todayKst;
       renderProfit(rows, todayKst);
       renderPurchaseList();
 
@@ -1719,7 +1727,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     /* ---------- 실제 순수익 · 꽃 사입 내역 ---------- */
-    const purchaseUi = { editingId: null, busy: false };
+    const purchaseUi = { editingId: null, busy: false, open: false, lastFocus: null };
 
     function snapshotPurchases() {
       if (!app.snapshot) return [];
@@ -1766,13 +1774,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         cap.textContent = items.length ? '총 ' + items.length + '건 · ' + formatWon(total) : '총 0건';
       }
       if (!items.length) {
-        listEl.innerHTML = '<div class="purchase-empty">아직 입력한 사입 내역이 없어요. 위에서 구매일과 금액을 적어 주세요.</div>';
+        listEl.innerHTML = '<div class="purchase-empty">아직 입력한 사입 내역이 없어요. 아래 <b>구매내역</b> 버튼을 눌러 적어 보세요.</div>';
         return;
       }
       listEl.innerHTML = items.map(function (x) {
-        const editing = purchaseUi.editingId === x.id;
         const dateLabel = x.date ? formatKoreanDay(x.date) : '날짜 없음';
-        return '<div class="purchase-row' + (editing ? ' is-editing' : '') + '" data-purchase-id="' + escapeHtml(x.id) + '">'
+        return '<div class="purchase-row" data-purchase-id="' + escapeHtml(x.id) + '">'
           + '<span class="purchase-date">' + escapeHtml(dateLabel) + '</span>'
           + '<span class="purchase-amount">' + escapeHtml(formatWon(x.amount)) + '</span>'
           + '<span class="purchase-memo">' + (x.memo ? escapeHtml(x.memo) : '<em>메모 없음</em>') + '</span>'
@@ -1798,43 +1805,94 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const btn = $('purchase-submit');
       if (btn) {
         btn.disabled = !!busy;
-        btn.textContent = busy ? (label || '처리 중…') : (purchaseUi.editingId ? '수정 저장' : '사입 등록');
+        btn.textContent = busy ? (label || '처리 중…') : (purchaseUi.editingId ? '수정 저장' : '등록하기');
       }
-      const cancel = $('purchase-cancel');
-      if (cancel) cancel.disabled = !!busy;
+      const del = $('purchase-delete');
+      if (del) del.disabled = !!busy;
       renderPurchaseList();
     }
 
-    function resetPurchaseForm() {
+    /** 구매일 표시 레이어를 네이티브 date 인풋 값에 맞춘다 */
+    function syncPurchaseDateDisplay() {
+      const dateEl = $('purchase-date');
+      const disp = $('purchase-date-display');
+      if (!disp) return;
+      const text = formatPurchaseDateKo(dateEl ? dateEl.value : '');
+      disp.textContent = text || '날짜를 선택해 주세요';
+      disp.classList.toggle('is-empty', !text);
+    }
+
+    /** 전체 페이지 구매내역 화면 열기 — id가 있으면 수정 모드, 없으면 새 등록 모드 */
+    function openPurchasePage(id) {
+      const overlay = $('purchase-page');
+      if (!overlay) return;
+      let item = null;
+      if (id) {
+        item = sortPurchases(snapshotPurchases()).find(function (x) { return x.id === id; });
+        if (!item) return;
+      }
+      purchaseUi.editingId = item ? item.id : null;
+      purchaseUi.busy = false;
+      purchaseUi.open = true;
+      purchaseUi.lastFocus = document.activeElement;
+      setPurchaseError('');
+      const title = $('purchase-page-title');
+      const sub = $('purchase-page-sub');
+      const submit = $('purchase-submit');
+      const del = $('purchase-delete');
+      if (item) {
+        if (title) title.textContent = '사입 내역을 수정해요';
+        if (sub) sub.textContent = '적어 둔 내용을 고치거나 삭제할 수 있어요.';
+        if (submit) { submit.disabled = false; submit.textContent = '수정 저장'; }
+        if (del) { del.hidden = false; del.disabled = false; }
+      } else {
+        if (title) title.textContent = '꽃 사입 내역을 적어 주세요';
+        if (sub) sub.textContent = '구매일과 금액을 적으면 실제 순수익에 바로 반영돼요.';
+        if (submit) { submit.disabled = false; submit.textContent = '등록하기'; }
+        if (del) { del.hidden = true; del.disabled = false; }
+      }
+      const dateEl = $('purchase-date');
+      if (dateEl) dateEl.value = item ? (item.date || kstDateString(new Date())) : kstDateString(new Date());
+      const amtEl = $('purchase-amount');
+      if (amtEl) amtEl.value = item ? String(item.amount || '') : '';
+      const memoEl = $('purchase-memo');
+      if (memoEl) memoEl.value = item ? (item.memo || '') : '';
+      syncPurchaseDateDisplay();
+      overlay.hidden = false;
+      overlay.scrollTop = 0;
+      document.body.classList.add('pp-open');
+      renderPurchaseList();
+    }
+
+    /** 전체 페이지 구매내역 화면 닫기 (버튼 상태도 함께 복구) */
+    function closePurchasePage() {
+      const overlay = $('purchase-page');
+      const wasOpen = purchaseUi.open;
+      if (overlay) overlay.hidden = true;
+      document.body.classList.remove('pp-open');
       purchaseUi.editingId = null;
       purchaseUi.busy = false;
+      purchaseUi.open = false;
       setPurchaseError('');
-      const dateEl = $('purchase-date');
-      if (dateEl) dateEl.value = kstDateString(new Date());
-      const amtEl = $('purchase-amount');
-      if (amtEl) amtEl.value = '';
-      const memoEl = $('purchase-memo');
-      if (memoEl) memoEl.value = '';
-      const btn = $('purchase-submit');
-      if (btn) { btn.disabled = false; btn.textContent = '사입 등록'; }
-      const cancel = $('purchase-cancel');
-      if (cancel) { cancel.hidden = true; cancel.disabled = false; }
+      const submit = $('purchase-submit');
+      if (submit) { submit.disabled = false; submit.textContent = '등록하기'; }
+      const del = $('purchase-delete');
+      if (del) { del.hidden = true; del.disabled = false; }
       renderPurchaseList();
+      const lf = purchaseUi.lastFocus;
+      purchaseUi.lastFocus = null;
+      if (wasOpen && lf && lf.focus) { try { lf.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     }
 
-    function startEditPurchase(id) {
-      const item = sortPurchases(snapshotPurchases()).find(function (x) { return x.id === id; });
-      if (!item) return;
-      purchaseUi.editingId = item.id;
-      purchaseUi.busy = false;
-      setPurchaseError('');
-      const dateEl = $('purchase-date'); if (dateEl) dateEl.value = item.date || kstDateString(new Date());
-      const amtEl = $('purchase-amount'); if (amtEl) amtEl.value = String(item.amount || '');
-      const memoEl = $('purchase-memo'); if (memoEl) memoEl.value = item.memo || '';
-      const btn = $('purchase-submit'); if (btn) { btn.disabled = false; btn.textContent = '수정 저장'; }
-      const cancel = $('purchase-cancel'); if (cancel) { cancel.hidden = false; cancel.disabled = false; }
-      renderPurchaseList();
-      if (amtEl) { try { amtEl.focus({ preventScroll: true }); amtEl.select(); } catch (e) { amtEl.focus(); } }
+    /** 등록·수정·삭제 성공 후: 요약 탭으로 돌아가 순수익·사입 내역이 보이게 한다 */
+    function revealPurchasesOnSummary() {
+      if (app.tab !== 'summary') selectTab('summary');
+      renderDashboard();
+      const card = document.querySelector('.profit-card');
+      if (card && card.getBoundingClientRect) {
+        const top = card.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - 88;
+        try { window.scrollTo(0, Math.max(0, top)); } catch (e) { /* ignore */ }
+      }
     }
 
     function purchaseApiReady() {
@@ -1912,12 +1970,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         app.snapshot.purchases = list;
         purchaseUi.editingId = null;
         purchaseUi.busy = false;
-        const dateEl = $('purchase-date'); if (dateEl) dateEl.value = kstDateString(new Date());
-        const amtEl = $('purchase-amount'); if (amtEl) amtEl.value = '';
-        const memoEl = $('purchase-memo'); if (memoEl) memoEl.value = '';
-        const btn = $('purchase-submit'); if (btn) { btn.disabled = false; btn.textContent = '사입 등록'; }
-        const cancel = $('purchase-cancel'); if (cancel) { cancel.hidden = true; cancel.disabled = false; }
-        renderDashboard();
+        closePurchasePage();
+        revealPurchasesOnSummary();
         showToast(editing ? '사입 내역을 수정했어요' : '사입을 등록했어요');
       } catch (e2) {
         purchaseUi.busy = false;
@@ -1944,26 +1998,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       try {
         await purchaseApiPost(buildPurchaseDeletePayload(app.code || '', id));
         app.snapshot.purchases = snapshotPurchases().filter(function (x) { return x && x.id !== id; });
-        if (purchaseUi.editingId === id) {
-          purchaseUi.editingId = null;
-          const dateEl = $('purchase-date'); if (dateEl) dateEl.value = kstDateString(new Date());
-          const amtEl = $('purchase-amount'); if (amtEl) amtEl.value = '';
-          const memoEl = $('purchase-memo'); if (memoEl) memoEl.value = '';
-          const cancel = $('purchase-cancel'); if (cancel) { cancel.hidden = true; cancel.disabled = false; }
-        }
         purchaseUi.busy = false;
-        const submitBtn = $('purchase-submit');
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '사입 등록'; }
-        const cancelBtn = $('purchase-cancel');
-        if (cancelBtn && cancelBtn.hidden) cancelBtn.disabled = false;
-        renderDashboard();
+        closePurchasePage();
+        revealPurchasesOnSummary();
         showToast('사입 내역을 삭제했어요');
       } catch (e) {
         purchaseUi.busy = false;
         const message = (e && e.message) || '사입 내역을 삭제하지 못했어요.';
         setPurchaseError(message);
         setPurchaseBusy(false);
-        showToast('사입 내역을 삭제하지 못했어요.');
+        showToast(message);
       }
     }
 
@@ -3060,11 +3104,32 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (rowEl) { ev.preventDefault(); toggleRow(rowEl); }
       });
 
-      /* 꽃 사입 내역 입력·수정·삭제 */
+      /* 꽃 사입 내역: 하단 고정 구매내역 버튼 · 전체 페이지 입력/수정 */
       const purchaseForm = $('purchase-form');
       if (purchaseForm) purchaseForm.addEventListener('submit', handlePurchaseSubmit);
-      const purchaseCancel = $('purchase-cancel');
-      if (purchaseCancel) purchaseCancel.addEventListener('click', resetPurchaseForm);
+      const purchaseOpen = $('purchase-open');
+      if (purchaseOpen) purchaseOpen.addEventListener('click', function () { openPurchasePage(null); });
+      const purchasePageClose = $('purchase-page-close');
+      if (purchasePageClose) purchasePageClose.addEventListener('click', closePurchasePage);
+      const purchaseDateEl = $('purchase-date');
+      if (purchaseDateEl) {
+        purchaseDateEl.addEventListener('input', syncPurchaseDateDisplay);
+        purchaseDateEl.addEventListener('change', syncPurchaseDateDisplay);
+        /* 데스크톱(마우스)에서는 투명 date 인풋을 눌렀을 때 달력 선택기를 바로 띄운다 */
+        purchaseDateEl.addEventListener('click', function () {
+          try {
+            if (window.matchMedia && window.matchMedia('(pointer: fine)').matches && typeof purchaseDateEl.showPicker === 'function') {
+              purchaseDateEl.showPicker();
+            }
+          } catch (e) { /* showPicker 미지원/차단은 무시 */ }
+        });
+      }
+      const purchaseDeleteBtn = $('purchase-delete');
+      if (purchaseDeleteBtn) {
+        purchaseDeleteBtn.addEventListener('click', function () {
+          if (purchaseUi.editingId) handlePurchaseDelete(purchaseUi.editingId);
+        });
+      }
       const purchaseListEl = $('purchase-list');
       if (purchaseListEl) {
         purchaseListEl.addEventListener('click', function (ev) {
@@ -3072,10 +3137,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (!btn) return;
           const action = btn.getAttribute('data-purchase-action');
           const id = btn.getAttribute('data-id');
-          if (action === 'edit') startEditPurchase(id);
+          if (action === 'edit') openPurchasePage(id);
           else if (action === 'delete') handlePurchaseDelete(id);
         });
       }
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return;
+        const pp = $('purchase-page');
+        if (pp && !pp.hidden) { ev.preventDefault(); closePurchasePage(); }
+      });
 
       /* 주문 수정·삭제 바텀시트 */
       const oeSheet = $('order-edit-sheet');
@@ -3117,6 +3187,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       handleRefresh: handleRefresh,
       handlePhotoFiles: handlePhotoFiles,
       openWithHash: openWithHash,
+      openPurchasePage: openPurchasePage,
+      closePurchasePage: closePurchasePage,
     };
   })();
 }
