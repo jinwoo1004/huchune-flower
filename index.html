@@ -222,15 +222,16 @@
   .primary:disabled{background:#D1D6DB;color:#FFFFFF}
   .status{font-size:13px;color:var(--accent);margin-top:8px;min-height:18px;letter-spacing:-.2px}
 
-  /* 완료 화면 (전체 흰 화면 + 색종이) */
-  .done-overlay{position:fixed;inset:0;z-index:30;background:#fff;display:none;overflow-y:auto}
-  .done-overlay.open{display:block;animation:doneIn .3s cubic-bezier(.22,.8,.3,1) both}
+  /* 완료 화면 (전체 흰 화면 + 색종이 + 하단 고정 버튼 바) */
+  .done-overlay{position:fixed;inset:0;z-index:30;background:#fff;display:none;overflow:hidden}
+  .done-overlay.open{display:flex;flex-direction:column;animation:doneIn .3s cubic-bezier(.22,.8,.3,1) both}
   @keyframes doneIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+  .done-scroll{position:relative;z-index:1;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   .done-in{
     position:relative;z-index:1;width:100%;max-width:520px;margin:0 auto;
-    min-height:100%;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;
-    padding:32px 20px calc(28px + env(safe-area-inset-bottom));text-align:center;
+    min-height:100%;display:flex;flex-direction:column;justify-content:center;
+    padding:28px 20px 24px;text-align:center;
   }
   .check{width:66px;height:66px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;margin:0 auto 18px}
   .check svg{width:32px;height:32px;display:block}
@@ -244,12 +245,38 @@
   @keyframes checkDraw{to{stroke-dashoffset:0}}
   .done-overlay h3{font-size:22px;font-weight:800;letter-spacing:-.7px;margin:0 0 6px}
   .done-sub{font-size:14.5px;color:var(--sub);letter-spacing:-.2px;margin:0 0 16px;line-height:1.5}
-  .done-in .rcpt{margin:0 0 18px}
-  #doneLater{margin-top:6px}
+  .done-in .rcpt{margin:0 0 4px}
+  /* 하단 고정 버튼 바: {금액} 결제하기 · 송금했어요 · 결제는 나중에 (스크롤 밖) */
+  .done-bar{
+    position:relative;z-index:3;flex:0 0 auto;background:#fff;
+    border-top:1px solid var(--line);
+    padding:10px 20px calc(10px + env(safe-area-inset-bottom));
+  }
+  .done-bar-in{max-width:480px;margin:0 auto;width:100%}
+  #doneLater{margin:2px auto 0}
   #donePay:disabled{opacity:.7}
-  #donePaid{display:block;width:100%;height:52px;margin-top:10px;border-radius:16px;border:1.5px solid var(--accent-line);background:var(--accent-weak);color:var(--accent-deep);font-family:inherit;font-size:16px;font-weight:700;letter-spacing:-.3px;cursor:pointer;transition:background .15s,transform .1s}
+  #donePay{height:54px}
+  #donePaid{display:block;width:100%;height:48px;margin-top:8px;border-radius:16px;border:1.5px solid var(--accent-line);background:var(--accent-weak);color:var(--accent-deep);font-family:inherit;font-size:16px;font-weight:700;letter-spacing:-.3px;cursor:pointer;transition:background .15s,transform .1s}
   #donePaid:active{background:#D5E6FF;transform:scale(.985)}
-  .pay-warn{margin:12px 0 6px;padding:12px 14px;border-radius:12px;background:#FFF3F3;border:1px solid #FECACA;color:#D92D20;font-size:13px;font-weight:600;line-height:1.45;text-align:center;word-break:keep-all}
+  /* 하단 고정 바 위 말풍선 안내: 열리고 3초 뒤 부드럽게 사라짐 */
+  .done-bubble{
+    position:absolute;left:50%;bottom:calc(100% + 12px);z-index:4;
+    width:calc(100% - 40px);max-width:480px;box-sizing:border-box;
+    padding:12px 14px;border-radius:14px;background:#191F28;color:#fff;
+    font-size:13px;font-weight:600;line-height:1.5;letter-spacing:-.2px;text-align:center;word-break:keep-all;
+    box-shadow:0 12px 30px -12px rgba(25,31,40,.55);
+    opacity:0;visibility:hidden;transform:translate(-50%,8px);pointer-events:none;
+    transition:opacity .34s ease,transform .34s ease,visibility 0s linear .34s;
+  }
+  .done-bubble.show{
+    opacity:1;visibility:visible;transform:translate(-50%,0);
+    transition:opacity .22s ease,transform .22s ease,visibility 0s linear 0s;
+  }
+  .done-bubble-tail{
+    position:absolute;left:50%;bottom:-5px;width:12px;height:12px;margin-left:-6px;
+    background:#191F28;border-radius:2px;transform:rotate(45deg);
+  }
+  .done-bubble-txt{position:relative;z-index:1}
   .big{display:block;width:100%;height:58px;font-size:17px;font-weight:700;letter-spacing:-.3px;border:none;border-radius:16px;cursor:pointer;transition:background .15s,transform .1s}
   .big:active{transform:scale(.985)}
   .reviewbtn{
@@ -501,7 +528,7 @@
     .done-overlay.open .check,.done-overlay.open .check svg path,.review-overlay.done .review-done .check,.review-overlay.done .review-done .check svg path,.finish-overlay.open .check,.finish-overlay.open .check svg path,.finish-overlay.open .finish-head,.finish-overlay.open .choice,.finish-overlay.open .finish-close,.cd-ring.run .cd-bar{animation:none}
     .check svg path{stroke-dashoffset:0}
     .qty.bump,.star.pop svg{animation:none}
-    .prog i b,.order-toggle .chev,.star{transition:none}
+    .prog i b,.order-toggle .chev,.star,.done-bubble{transition:none}
   }
 </style>
 </head>
@@ -594,25 +621,34 @@
 
 <div class="done-overlay" id="doneSheet" role="dialog" aria-modal="true" aria-labelledby="doneTitle">
   <canvas id="confetti" aria-hidden="true"></canvas>
-  <div class="done-in">
-    <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-    <h3 id="doneTitle">송금을 완료해 주세요</h3>
-    <p class="done-sub">입금 확인 후 주문이 최종 확정돼요.</p>
-    <div class="toss-go" id="tossGo">
-      <div class="cd-ring" id="cdRing" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><circle class="cd-track" cx="50" cy="50" r="44"/><circle class="cd-bar" id="cdBar" cx="50" cy="50" r="44"/></svg>
-        <span class="cd-num" id="cdNum">3</span>
+  <div class="done-scroll" id="doneScroll">
+    <div class="done-in">
+      <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h3 id="doneTitle">송금을 완료해 주세요</h3>
+      <p class="done-sub">입금 확인 후 주문이 최종 확정돼요.</p>
+      <div class="toss-go" id="tossGo">
+        <div class="cd-ring" id="cdRing" aria-hidden="true">
+          <svg viewBox="0 0 100 100"><circle class="cd-track" cx="50" cy="50" r="44"/><circle class="cd-bar" id="cdBar" cx="50" cy="50" r="44"/></svg>
+          <span class="cd-num" id="cdNum">3</span>
+        </div>
+        <p class="cd-msg" id="cdMsg" role="status">잠시 후 토스 송금 화면으로 이동해요</p>
+        <p class="cd-amt" id="cdAmount">0원</p>
+        <p class="cd-acct"><span>신한은행</span> <b id="cdAccountNo">1105****0324</b><span class="cd-holder" id="cdHolder">예금주 이*지</span></p>
+        <a class="cd-fallback" id="cdFallback" href="#" hidden>토스가 자동으로 안 열렸다면 여기 누르기</a>
       </div>
-      <p class="cd-msg" id="cdMsg" role="status">잠시 후 토스 송금 화면으로 이동해요</p>
-      <p class="cd-amt" id="cdAmount">0원</p>
-      <p class="cd-acct"><span>신한은행</span> <b id="cdAccountNo">1105****0324</b><span class="cd-holder" id="cdHolder">예금주 이*지</span></p>
-      <a class="cd-fallback" id="cdFallback" href="#" hidden>토스가 자동으로 안 열렸다면 여기 누르기</a>
+      <div class="rcpt" id="doneSummary"></div>
     </div>
-    <div class="rcpt" id="doneSummary"></div>
-    <button type="button" class="primary big" id="donePay">0원 결제하기</button>
-    <button type="button" id="donePaid">송금했어요</button>
-    <div class="pay-warn">⚠️ 입금이 확인되지 않는 경우 주문이 확정되지 않으니, 이 점 양해 부탁드립니다.</div>
-    <button type="button" class="linkbtn" id="doneLater">결제는 나중에 할게요</button>
+  </div>
+  <div class="done-bar" id="doneBar">
+    <div class="done-bubble" id="doneBubble" role="status" aria-live="polite">
+      <span class="done-bubble-txt">⚠️ 입금이 확인되지 않는 경우 주문이 확정되지 않으니, 이 점 양해 부탁드립니다.</span>
+      <span class="done-bubble-tail" aria-hidden="true"></span>
+    </div>
+    <div class="done-bar-in">
+      <button type="button" class="primary big" id="donePay">0원 결제하기</button>
+      <button type="button" id="donePaid">송금했어요</button>
+      <button type="button" class="linkbtn" id="doneLater">결제는 나중에 할게요</button>
+    </div>
   </div>
 </div>
 
@@ -1548,6 +1584,7 @@ function openSheet(){
   if (totalQty() < 1) return;
   stopConfetti();
   stopTossCountdown();
+  stopDoneBubble();
   $('doneSheet').classList.remove('open');
   $('orderText').value = buildOrder();
   $('sheetSummary').innerHTML = receiptHTML(true);
@@ -1668,6 +1705,25 @@ function launchConfetti(){
 /* 주문 완료 화면: 원형 3초 카운트다운 뒤 토스 송금으로 자동 전환 */
 var TOSS_SEND_MS = 3000;
 var tossCdTimer = 0, tossCdAmount = 0;
+/* 주문 완료 화면 말풍선 안내: 열리고 3초 동안만 보여 준 뒤 페이드아웃 */
+var DONE_BUBBLE_MS = 3000;
+var doneBubbleTimer = 0;
+function stopDoneBubble(){
+  if (doneBubbleTimer){ clearTimeout(doneBubbleTimer); doneBubbleTimer = 0; }
+  var b = $('doneBubble');
+  if (b) b.classList.remove('show');
+}
+function startDoneBubble(){
+  stopDoneBubble();
+  var b = $('doneBubble');
+  if (!b) return;
+  void b.offsetWidth;
+  b.classList.add('show');
+  doneBubbleTimer = setTimeout(function(){
+    doneBubbleTimer = 0;
+    b.classList.remove('show');
+  }, DONE_BUBBLE_MS);
+}
 function stopTossCountdown(){
   if (tossCdTimer){ clearTimeout(tossCdTimer); tossCdTimer = 0; }
   tossCdAmount = 0;
@@ -1751,14 +1807,18 @@ function openDone(){
   void ds.offsetWidth;
   ds.classList.add('open');
   document.documentElement.classList.add('locked');
+  var sc = $('doneScroll');
+  if (sc) sc.scrollTop = 0;
   ds.scrollTop = 0;
   confettiTimer = setTimeout(launchConfetti, 140);
   startTossCountdown(totalPrice());
+  startDoneBubble();
 }
 
 function openFinish(mode){
   stopConfetti();
   stopTossCountdown();
+  stopDoneBubble();
   var paid = (mode === 'paid');
   $('finishTitle').textContent = paid ? '입금 확인 후 확정돼요' : '주문이 임시 접수됐어요';
   $('finishSub').textContent = paid
@@ -1777,6 +1837,7 @@ function openFinish(mode){
 function resetOrder(){
   stopConfetti();
   stopTossCountdown();
+  stopDoneBubble();
   allItems().forEach(function(it){
     state.qty[it.id] = 0;
     try { localStorage.removeItem('qty_' + it.id); } catch(e){}
