@@ -31,6 +31,17 @@ const PHOTO_SIZES = [
 const PHOTO_MAX_DIM = 1280;   // 업로드용으로 줄일 때 긴 변 최대 길이(px)
 const PHOTO_QUALITY = 0.82;   // JPEG 품질
 
+/* 상품(사이즈) 목록 — 주문 페이지 · Apps Script ‘상품목록’ 탭과 같은 기본값.
+ * 관리자가 가격·설명을 고치거나 새 사이즈를 추가하면 이 기본값 대신 상품목록을 쓴다. */
+const DEFAULT_PRODUCTS = [
+  { id: 'mini', name: 'MINI',    price: 7000,  desc: '메인 꽃 1대 + 꽃 소재 + 그린 소재', sortOrder: 1, active: true },
+  { id: 's',    name: 'S SIZE',  price: 10000, desc: '메인 꽃 3대 + 꽃 소재 + 그린 소재', sortOrder: 2, active: true },
+  { id: 'm',    name: 'M SIZE',  price: 15000, desc: '메인 꽃 5대 + 꽃 소재 + 그린 소재', sortOrder: 3, active: true },
+  { id: 'l',    name: 'L SIZE',  price: 22000, desc: '메인 꽃 7대 + 꽃 소재 + 그린 소재', sortOrder: 4, active: true },
+  { id: 'xl',   name: 'XL SIZE', price: 29000, desc: '메인 꽃 10대 + 꽃 소재 + 그린 소재', sortOrder: 5, active: true },
+];
+const BASE_PRODUCT_IDS = ['mini', 's', 'm', 'l', 'xl'];
+
 /* 사진 바로 올리기·삭제용 Apps Script 웹 앱 주소.
  * 배포된 Web App URL(https://script.google.com/macros/s/.../exec)을 여기에 넣으면
  * 사진 관리 탭에서 올리기·삭제가 Google Drive와 주문 페이지에 바로 반영된다.
@@ -1073,21 +1084,111 @@ function applyOrderEditResponseToRow(row, edit, data) {
   return base;
 }
 
-/* ----- 사진 목록(photos.json) 해석 ----- */
+/* ----- 상품 목록(상품목록) 해석 ----- */
 
-function emptyPhotoLists() {
-  const out = {};
-  for (let i = 0; i < PHOTO_SIZES.length; i++) out[PHOTO_SIZES[i].id] = [];
+function defaultProducts() {
+  return DEFAULT_PRODUCTS.map(function (p) {
+    return { id: p.id, name: p.name, price: p.price, desc: p.desc, sortOrder: p.sortOrder, active: true };
+  });
+}
+
+function isBaseProduct(id) {
+  return BASE_PRODUCT_IDS.indexOf(String(id == null ? '' : id)) !== -1;
+}
+
+/** 상품 목록 문서({products:[...]}) → [{id,name,price,desc,sortOrder,active}] 정렬·정제. 없으면 null */
+function normalizeProducts(doc) {
+  const list = (doc && typeof doc === 'object' && Array.isArray(doc.products)) ? doc.products : null;
+  if (!list) return null;
+  const out = [];
+  const seen = {};
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    if (!p || typeof p !== 'object') continue;
+    const id = String(p.id == null ? '' : p.id).trim().toLowerCase();
+    const name = String(p.name == null ? '' : p.name).trim();
+    const price = Number(p.price);
+    if (!/^[a-z0-9][a-z0-9_-]{0,23}$/.test(id) || seen[id] || !name || !isFinite(price) || price <= 0) continue;
+    seen[id] = true;
+    const rawSort = Number(p.sortOrder != null ? p.sortOrder : p.sort_order);
+    const active = !(p.active === false || p.active === 'N' || p.active === 'n' || p.active === 0 || p.active === 'false');
+    out.push({
+      id: id,
+      name: name,
+      price: Math.round(price),
+      desc: String(p.desc == null ? '' : p.desc).trim(),
+      sortOrder: (isFinite(rawSort) && rawSort > 0) ? rawSort : 0,
+      active: active,
+    });
+  }
+  if (!out.length) return null;
+  out.sort(function (a, b) {
+    const sa = a.sortOrder || 9999, sb = b.sortOrder || 9999;
+    if (sa !== sb) return sa - sb;
+    return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+  });
   return out;
 }
 
-/** photos.json을 읽어 {mini:[url...], ...} 로 정리한다. 빠졌거나 이상한 값은 빈 배열로 본다. */
-function normalizePhotoLists(doc) {
-  const out = emptyPhotoLists();
-  const sizes = doc && typeof doc === 'object' && doc.sizes && typeof doc.sizes === 'object' ? doc.sizes : {};
-  for (let i = 0; i < PHOTO_SIZES.length; i++) {
-    const id = PHOTO_SIZES[i].id;
-    const arr = Array.isArray(sizes[id]) ? sizes[id] : [];
+/** 상품 입력 검증(이름·가격·설명). 통과하면 '' */
+function validateProductInput(input) {
+  const name = String(input && input.name != null ? input.name : '').trim().replace(/\s+/g, ' ');
+  if (!name) return '상품 이름을 입력해 주세요.';
+  if (name.length > 40) return '상품 이름은 40자 이하로 적어 주세요.';
+  const priceStr = String(input && input.price != null ? input.price : '').trim().replace(/[,₩\s원]/g, '');
+  if (!/^\d+$/.test(priceStr)) return '가격은 1원 이상의 정수로 적어 주세요.';
+  const price = parseInt(priceStr, 10);
+  if (price <= 0 || price > 100000000) return '가격은 1원 이상의 정수로 적어 주세요.';
+  const desc = String(input && input.desc != null ? input.desc : '').trim();
+  if (desc.length > 200) return '설명은 200자 이하로 적어 주세요.';
+  return '';
+}
+
+/** saveProduct 요청 본문. auth = { code, codeHash } 중 있는 것을 쓴다. */
+function buildProductSavePayload(auth, input) {
+  const payload = {
+    action: 'saveProduct',
+    name: String(input && input.name != null ? input.name : '').trim(),
+    price: String(input && input.price != null ? input.price : '').trim().replace(/[,₩\s원]/g, ''),
+    desc: String(input && input.desc != null ? input.desc : '').trim(),
+    active: (input && input.active === false) ? 'N' : 'Y',
+  };
+  if (input && input.id) payload.id = String(input.id);
+  if (auth && auth.code) payload.code = auth.code;
+  else if (auth && auth.codeHash) payload.codeHash = auth.codeHash;
+  return payload;
+}
+
+function buildProductDeletePayload(auth, id) {
+  const payload = { action: 'deleteProduct', id: String(id == null ? '' : id) };
+  if (auth && auth.code) payload.code = auth.code;
+  else if (auth && auth.codeHash) payload.codeHash = auth.codeHash;
+  return payload;
+}
+
+function emptyPhotoLists(sizes) {
+  const src = Array.isArray(sizes) && sizes.length ? sizes : PHOTO_SIZES;
+  const out = {};
+  for (let i = 0; i < src.length; i++) {
+    const id = (src[i] && typeof src[i] === 'object') ? src[i].id : src[i];
+    if (id) out[id] = [];
+  }
+  return out;
+}
+
+/** photos.json을 읽어 {mini:[url...], ...} 로 정리한다. 빠졌거나 이상한 값은 빈 배열로 본다.
+ *  sizes 를 주면 그 사이즈 id들을(관리자: 상품목록) 기준으로 하고, doc.sizes에 있는 다른 키도 받는다. */
+function normalizePhotoLists(doc, sizes) {
+  const out = emptyPhotoLists(sizes);
+  const src = doc && typeof doc === 'object' && doc.sizes && typeof doc.sizes === 'object' ? doc.sizes : {};
+  const keys = Object.keys(src);
+  for (let k = 0; k < keys.length; k++) {
+    if (!Object.prototype.hasOwnProperty.call(out, keys[k]) && Array.isArray(src[keys[k]])) out[keys[k]] = [];
+  }
+  const ids = Object.keys(out);
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const arr = Array.isArray(src[id]) ? src[id] : [];
     for (let j = 0; j < arr.length; j++) {
       const item = arr[j];
       const url = typeof item === 'string' ? item.trim() : (item && typeof item.url === 'string' ? item.url.trim() : '');
@@ -1223,6 +1324,14 @@ const AdminCore = {
   PHOTO_MAX_DIM: PHOTO_MAX_DIM,
   PHOTO_QUALITY: PHOTO_QUALITY,
   PHOTO_API_URL: PHOTO_API_URL,
+  DEFAULT_PRODUCTS: DEFAULT_PRODUCTS,
+  BASE_PRODUCT_IDS: BASE_PRODUCT_IDS,
+  defaultProducts: defaultProducts,
+  isBaseProduct: isBaseProduct,
+  normalizeProducts: normalizeProducts,
+  validateProductInput: validateProductInput,
+  buildProductSavePayload: buildProductSavePayload,
+  buildProductDeletePayload: buildProductDeletePayload,
   photoApiUrlWithTs: photoApiUrlWithTs,
   buildPhotoPingPayload: buildPhotoPingPayload,
   buildPhotoUploadPayload: buildPhotoUploadPayload,
@@ -1417,19 +1526,23 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       showView('login');
     }
 
-    async function handleRefresh() {
+    /* ----- 상단 새로고침: 스냅샷 + 상품·사진 데이터를 즉시 다시 읽는다. auto면 조용히(토스트 없이) ----- */
+    async function handleRefresh(opts) {
       if (!app.codeHash) return;
-      closeOrderEdit();
+      const auto = !!(opts && opts.auto);
+      if (!auto) closeOrderEdit();
       const btn = $('refresh-btn');
       const errEl = $('error-banner');
-      errEl.hidden = true;
-      setBusy(btn, true, '불러오는 중…');
+      if (errEl) errEl.hidden = true;
+      if (btn) { btn.classList.add('is-spinning'); btn.disabled = true; }
       try {
         const snapshot = await openWithHash(app.codeHash);
         app.snapshot = snapshot;
         renderDashboard();
+        try { await loadPhotos(); } catch (e) { /* 사진·상품을 못 불러와도 주문 스냅샷은 반영 */ }
         refreshPurchasesFromApi();
-        if (!$('panel-photos').hidden) await loadPhotos();
+        if (!auto) showToast('새로고침했어요');
+        return true;
       } catch (err) {
         if (err && err.code === 'invalid_code') {
           try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
@@ -1437,14 +1550,33 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           app.snapshot = null;
           showView('login');
           showLoginError('코드가 맞지 않아요');
-        } else {
+        } else if (!auto) {
           errEl.textContent = (err && err.message) || '데이터를 불러오지 못했어요.';
           errEl.hidden = false;
+          showToast('새로고침하지 못했어요');
         }
+        return false;
       } finally {
-        setBusy(btn, false);
+        if (btn) { btn.classList.remove('is-spinning'); btn.disabled = false; }
       }
     }
+
+    /* 앱을 다시 열거나 화면이 돌아왔을 때(visibilitychange) 30초에 한 번만 조용히 새로고침 */
+    let lastAutoRefreshAt = 0;
+    function maybeAutoRefresh() {
+      if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') return;
+      if (!app.codeHash || !app.snapshot) return;
+      const dash = $('view-dashboard');
+      if (!dash || dash.hidden) return;
+      if (orderEdit.open || productSheet.open) return;
+      const now = Date.now();
+      if (now - lastAutoRefreshAt < 30000) return;
+      lastAutoRefreshAt = now;
+      handleRefresh({ auto: true });
+    }
+    document.addEventListener('visibilitychange', maybeAutoRefresh);
+    window.addEventListener('focus', maybeAutoRefresh);
+    window.addEventListener('pageshow', function (ev) { if (ev && ev.persisted) maybeAutoRefresh(); });
 
     /* ---------- 대시보드 그리기 ---------- */
     function rowKey(r, index) {
@@ -2748,6 +2880,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const photo = {
       lists: null,          // { mini: [url...], s: [], ... }
       items: [],            // Apps Script가 돌려준 사진 항목 [{id,size,fileId,url,filename,uploadedAt}]
+      products: null,       // [{id,name,price,desc,sortOrder,active}] — 상품목록(실패 시 기본 5개)
+      productSource: '',    // 'api' | 'json' | 'default'
       source: '',           // 'api' | 'json'
       updatedAt: '',
       loaded: false,
@@ -2760,8 +2894,35 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       nextId: 1,
     };
 
+    /* 상품 수정·추가 바텀시트 상태 */
+    const productSheet = {
+      open: false,
+      mode: 'add',      // 'edit' | 'add'
+      id: '',
+      name: '',
+      price: '',
+      desc: '',
+      active: true,
+      busy: false,
+      error: '',
+    };
+
     function photoApiEnabled() { return !!PHOTO_API_URL; }
     function photoApiReady() { return photoApiEnabled() && !!app.code; }
+    function productApiReady() { return photoApiEnabled() && !!(app.code || app.codeHash); }
+    function productAuth() { return { code: app.code || '', codeHash: app.codeHash || '' }; }
+    function currentProducts() {
+      return (photo.products && photo.products.length) ? photo.products : defaultProducts();
+    }
+    function findProduct(id) {
+      const list = currentProducts();
+      for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+      return null;
+    }
+    function pendingFor(sizeId) {
+      if (!photo.pending[sizeId]) photo.pending[sizeId] = [];
+      return photo.pending[sizeId];
+    }
 
     let toastTimer = null;
     function showToast(message) {
@@ -2801,7 +2962,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       photo.lists = null; photo.loaded = false; photo.loading = false; photo.error = null;
       photo.items = []; photo.source = ''; photo.updatedAt = ''; photo.busy = ''; photo.deleting = '';
+      photo.products = null; photo.productSource = '';
       photo.removals.clear();
+      closeProductSheet();
     }
 
     async function fetchPhotoDoc(url) {
@@ -2810,9 +2973,39 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return res.json();
     }
 
+    /** 상품 목록: Apps Script ?action=products → 실패 시 products.json → 기본 5개 */
+    async function loadProducts() {
+      let list = null;
+      let source = '';
+      if (photoApiEnabled()) {
+        try {
+          const sep = PHOTO_API_URL.indexOf('?') === -1 ? '?' : '&';
+          const res = await fetch(PHOTO_API_URL + sep + 'action=products&ts=' + Date.now(), { cache: 'no-store' });
+          if (res.ok) {
+            const doc = await res.json();
+            if (doc && doc.ok !== false) {
+              list = normalizeProducts(doc);
+              if (list) source = 'api';
+            }
+          }
+        } catch (e) { list = null; }
+      }
+      if (!list) {
+        try {
+          const res = await fetch('products.json?ts=' + Date.now(), { cache: 'no-store' });
+          if (res.ok) { list = normalizeProducts(await res.json()); if (list) source = 'json'; }
+        } catch (e2) { list = null; }
+      }
+      if (!list) { list = defaultProducts(); source = 'default'; }
+      photo.products = list;
+      photo.productSource = source;
+      return list;
+    }
+
     async function loadPhotos() {
       photo.loading = true; photo.error = null;
       renderPhotos();
+      await loadProducts();
       let apiDoc = null;
       let apiFailed = false;
       if (photoApiEnabled()) {
@@ -2824,7 +3017,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       try {
         if (apiDoc) {
-          photo.lists = normalizePhotoLists(apiDoc);
+          photo.lists = normalizePhotoLists(apiDoc, currentProducts());
           photo.items = Array.isArray(apiDoc.items) ? apiDoc.items : [];
           photo.source = 'api';
           photo.updatedAt = typeof apiDoc.updatedAt === 'string' ? apiDoc.updatedAt : '';
@@ -2832,9 +3025,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (apiDoc.error) photo.error = 'Apps Script 오류: ' + apiDoc.error;
         } else {
           const res = await fetch('photos.json?ts=' + Date.now(), { cache: 'no-store' });
-          if (res.status === 404) photo.lists = emptyPhotoLists();
+          if (res.status === 404) photo.lists = emptyPhotoLists(currentProducts());
           else if (!res.ok) throw new Error('HTTP ' + res.status);
-          else photo.lists = normalizePhotoLists(await res.json());
+          else photo.lists = normalizePhotoLists(await res.json(), currentProducts());
           photo.items = [];
           photo.source = 'json';
           photo.updatedAt = '';
@@ -2842,7 +3035,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (apiFailed) photo.error = 'Apps Script에 연결하지 못해 지난 사진 목록(photos.json)을 보여 주고 있어요.';
         }
       } catch (err) {
-        photo.lists = photo.lists || emptyPhotoLists();
+        photo.lists = photo.lists || emptyPhotoLists(currentProducts());
         photo.error = photoApiEnabled()
           ? '사진 목록을 불러오지 못했어요. 잠시 후 ‘새로고침’을 눌러 주세요.'
           : '사진 목록(photos.json)을 불러오지 못했어요. 잠시 후 ‘새로고침’을 눌러 주세요.';
@@ -2869,12 +3062,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     /* 브라우저는 CORS preflight를 피하려고 text/plain으로 JSON 문자열을 보낸다. */
     async function photoApiPost(payload) {
+      const body = Object.assign({}, payload);
+      if (!body.code && app.codeHash) body.codeHash = app.codeHash;
       let res;
       try {
         res = await fetch(PHOTO_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(body),
           redirect: 'follow',
         });
       } catch (e) {
@@ -3014,8 +3209,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           const r = await compressImage(file);
           const now = new Date();
           const stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
-          const seq = photo.pending[sizeId].length + 1;
-          photo.pending[sizeId].push({
+          const pendList = pendingFor(sizeId);
+          const seq = pendList.length + 1;
+          pendList.push({
             id: 'p' + (photo.nextId++),
             fileName: file.name,
             downloadName: 'huchune-' + sizeId + '-' + stamp + '-' + seq + '.jpg',
@@ -3064,7 +3260,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     async function deliverPending(sizeId) {
       const pend = photo.pending[sizeId] || [];
       if (!pend.length) return;
-      const size = PHOTO_SIZES.find(function (s) { return s.id === sizeId; }) || { label: sizeId };
+      const found = findProduct(sizeId);
+      const size = found ? { label: found.name } : { label: sizeId };
       const copied = await copyText(buildPhotoUploadMessage(size.label, pend));
       downloadPendingAll(sizeId);
       showToast(copied
@@ -3083,7 +3280,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     let photoIntroLegacy = null;
     const PHOTO_INTRO_API_HTML =
-      '<b>사진 올리기</b> — 사이즈별 <b>사진 올리기</b>로 사진을 고르면 브라우저에서 자동으로 줄여 미리보기를 보여 줘요. '
+      '<b>상품 수정</b> — 사이즈 카드의 <b>수정</b>을 누르면 이름·가격·설명·노출을 바꾸고, <b>+ 새 사이즈 추가</b>로 새 사이즈를 만들 수 있어요.<br>'
+      + '<b>사진 올리기</b> — 사이즈별 <b>사진 올리기</b>로 사진을 고르면 브라우저에서 자동으로 줄여 미리보기를 보여 줘요. '
       + '<b>바로 올리기</b>를 누르면 Google Drive에 올라가고 주문 페이지에 바로 반영돼요.<br>'
       + '<b>사진 삭제</b> — 지우고 싶은 사진의 <b>삭제</b>를 누르면 확인 한 번 후 주문 페이지에서 바로 빠져요.';
 
@@ -3093,9 +3291,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         noteEl.hidden = false;
         noteEl.classList.toggle('is-on', photoApiEnabled());
         if (photoApiEnabled()) {
-          noteEl.textContent = app.code
-            ? 'Google Drive 연동 중 — 올리거나 지운 사진이 주문 페이지에 바로 반영돼요.'
-            : 'Google Drive 연동 중 — 사진을 올리거나 지우려면 코드로 다시 로그인해 주세요.';
+          noteEl.textContent = (app.code || app.codeHash)
+            ? 'Google Drive 연동 중 — 상품 수정·사진 올리기·삭제가 주문 페이지에 바로 반영돼요.'
+            : 'Google Drive 연동 중 — 상품을 수정하거나 사진을 올리려면 코드로 다시 로그인해 주세요.';
         } else {
           noteEl.textContent = 'Apps Script 연결 URL을 넣으면 바로 업로드·삭제돼요.';
         }
@@ -3114,14 +3312,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (photo.error) { errEl.textContent = photo.error; errEl.hidden = false; } else { errEl.hidden = true; }
       renderPhotoNotice();
       if (photo.loading && !photo.loaded) {
-        groupsEl.innerHTML = '<div class="photo-empty">사진 목록을 불러오는 중…</div>';
+        groupsEl.innerHTML = '<div class="photo-empty">상품·사진 목록을 불러오는 중…</div>';
         renderPhotoBar();
         return;
       }
       const apiOn = photoApiEnabled();
       const itemIndex = indexPhotoItems(photo.items);
-      const lists = photo.lists || emptyPhotoLists();
-      groupsEl.innerHTML = PHOTO_SIZES.map(function (sz) {
+      const products = currentProducts();
+      const lists = photo.lists || emptyPhotoLists(products);
+      groupsEl.innerHTML = products.map(function (sz) {
+        const label = sz.name || sz.id;
+        const szId = escapeHtml(sz.id);
         const urls = lists[sz.id] || [];
         const pend = photo.pending[sz.id] || [];
         const photosHtml = urls.length
@@ -3130,12 +3331,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
               const meta = itemIndex[url] || null;
               const displayName = (meta && meta.filename) ? meta.filename : photoFileName(url);
               const delBtn = apiOn
-                ? '<button type="button" class="photo-remove" data-action="api-delete" data-url="' + escapeHtml(url) + '" data-size="' + sz.id + '"'
+                ? '<button type="button" class="photo-remove" data-action="api-delete" data-url="' + escapeHtml(url) + '" data-size="' + szId + '"'
                   + (photo.busy || photo.deleting ? ' disabled' : '') + '>'
                   + (photo.deleting === url ? '지우는 중…' : '삭제') + '</button>'
-                : '<button type="button" class="photo-remove' + (marked ? ' is-marked' : '') + '" data-action="toggle-remove" data-url="' + escapeHtml(url) + '" data-size="' + sz.id + '">' + (marked ? '삭제 요청됨' : '삭제 요청') + '</button>';
+                : '<button type="button" class="photo-remove' + (marked ? ' is-marked' : '') + '" data-action="toggle-remove" data-url="' + escapeHtml(url) + '" data-size="' + szId + '">' + (marked ? '삭제 요청됨' : '삭제 요청') + '</button>';
               return '<figure class="photo-item">'
-                + '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(sz.label + ' 사진 ' + (i + 1)) + '" loading="lazy">'
+                + '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(label + ' 사진 ' + (i + 1)) + '" loading="lazy">'
                 + '<figcaption><span class="photo-name" title="' + escapeHtml(url) + '">' + escapeHtml(displayName) + '</span>'
                 + delBtn + '</figcaption>'
                 + '</figure>';
@@ -3151,32 +3352,170 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                 + '<div class="pending-meta"><b>' + escapeHtml(it.downloadName) + '</b><br>'
                 + escapeHtml(it.width + '×' + it.height + ' · ' + formatBytes(it.bytes) + ' (원본 ' + formatBytes(it.origBytes) + ')') + '</div>'
                 + '<div class="pending-actions">'
-                + '<button type="button" data-action="download-pending" data-size="' + sz.id + '" data-id="' + it.id + '">내려받기</button>'
-                + '<button type="button" class="danger" data-action="drop-pending" data-size="' + sz.id + '" data-id="' + it.id + '"'
+                + '<button type="button" data-action="download-pending" data-size="' + szId + '" data-id="' + it.id + '">내려받기</button>'
+                + '<button type="button" class="danger" data-action="drop-pending" data-size="' + szId + '" data-id="' + it.id + '"'
                 + (photo.busy ? ' disabled' : '') + '>빼기</button>'
                 + '</div></div>';
             }).join('') + '</div>'
           + '<div class="pending-deliver">'
           + (apiOn
-            ? '<button type="button" class="btn btn-primary" data-action="upload" data-size="' + sz.id + '"'
+            ? '<button type="button" class="btn btn-primary" data-action="upload" data-size="' + szId + '"'
               + (photo.busy ? ' disabled' : '') + '>바로 올리기</button>'
               + '<span class="hint">' + escapeHtml(photo.busy || '올리면 주문 페이지에 바로 반영돼요') + '</span>'
-            : '<button type="button" class="btn btn-primary" data-action="deliver" data-size="' + sz.id + '">피클에게 전달</button>'
-              + '<button type="button" class="btn btn-ghost" data-action="download-all" data-size="' + sz.id + '">전체 내려받기</button>'
+            : '<button type="button" class="btn btn-primary" data-action="deliver" data-size="' + szId + '">피클에게 전달</button>'
+              + '<button type="button" class="btn btn-ghost" data-action="download-all" data-size="' + szId + '">전체 내려받기</button>'
               + '<span class="hint">전달 문구가 복사되고 사진이 내려받아져요</span>')
           + '</div></div>'
         ) : '';
 
-        return '<section class="photo-group" data-size="' + sz.id + '">'
+        const hiddenBadge = sz.active === false ? '<span class="product-hidden-badge">숨김</span>' : '';
+        const headHtml = '<div class="product-head">'
+          + '<div class="product-info">'
+          +   '<div class="product-title-row"><h2 class="product-name">' + escapeHtml(label) + '</h2>' + hiddenBadge + '</div>'
+          +   '<p class="product-price">' + escapeHtml(formatWon(sz.price)) + '</p>'
+          +   (sz.desc ? '<p class="product-desc">' + escapeHtml(sz.desc) + '</p>' : '')
+          + '</div>'
+          + '<button type="button" class="btn btn-ghost product-edit-btn" data-action="edit-product" data-size="' + szId + '">수정</button>'
+          + '</div>';
+
+        return '<section class="photo-group' + (sz.active === false ? ' is-hidden' : '') + '" data-size="' + szId + '">'
+          + headHtml
           + '<div class="photo-group-head">'
-          + '<h2>' + escapeHtml(sz.label) + ' <span class="photo-count">사진 ' + urls.length + '장</span></h2>'
+          + '<h3 class="photo-group-title">사진 <span class="photo-count">' + urls.length + '장</span></h3>'
           + '<label class="btn btn-ghost btn-file">사진 올리기'
-          + '<input type="file" accept="image/*" multiple data-photo-input="' + sz.id + '"></label>'
+          + '<input type="file" accept="image/*" multiple data-photo-input="' + szId + '"></label>'
           + '</div>'
           + photosHtml + pendingHtml
           + '</section>';
       }).join('');
       renderPhotoBar();
+    }
+
+    /* ---------- 상품 수정 · 새 사이즈 추가 바텀시트 ---------- */
+    function renderProductSheet() {
+      const s = productSheet;
+      const isEdit = s.mode === 'edit';
+      const isBase = isEdit && isBaseProduct(s.id);
+      const titleEl = $('product-sheet-title');
+      if (titleEl) titleEl.textContent = isEdit ? '상품 수정' : '새 사이즈 추가';
+      const bodyEl = $('product-sheet-body');
+      const footEl = $('product-sheet-footer');
+      if (!bodyEl || !footEl) return;
+      bodyEl.innerHTML =
+        '<label class="oe-field"><span class="oe-label">사이즈 이름</span>'
+        + '<input id="product-name" type="text" maxlength="40" value="' + escapeHtml(s.name) + '" placeholder="예: XXL SIZE" autocomplete="off"></label>'
+        + '<label class="oe-field"><span class="oe-label">가격 (원)</span>'
+        + '<input id="product-price" type="text" inputmode="numeric" value="' + escapeHtml(s.price) + '" placeholder="예: 39000" autocomplete="off"></label>'
+        + '<label class="oe-field"><span class="oe-label">설명</span>'
+        + '<input id="product-desc" type="text" maxlength="200" value="' + escapeHtml(s.desc) + '" placeholder="예: 메인 꽃 15대 + 꽃 소재 + 그린 소재" autocomplete="off"></label>'
+        + '<label class="product-switch-row"><span class="switch"><input type="checkbox" id="product-active"' + (s.active ? ' checked' : '') + '><span class="switch-track"></span></span>'
+        + '<span class="product-switch-label"><b>주문 페이지에 보이기</b><small>끄면 주문 화면에서 숨겨요. 지난 주문은 그대로 남아요.</small></span></label>'
+        + (isEdit && isBase ? '' : '<p class="oe-note">' + (isEdit ? '추가한 사이즈는 삭제할 수 있어요. 사진·지난 주문은 남아요.' : '추가한 사이즈는 저장하면 주문 페이지 1단계에 바로 나타나요.') + '</p>')
+        + (s.error ? '<div class="oe-error" role="alert">' + escapeHtml(s.error) + '</div>' : '');
+      footEl.innerHTML =
+        '<div class="oe-actions">'
+        + '<button type="button" class="btn btn-primary btn-block" data-product-action="save" id="product-save"' + (s.busy ? ' disabled' : '') + '>'
+        + (s.busy ? '저장 중…' : (isEdit ? '저장하기' : '추가하기')) + '</button>'
+        + (isEdit && !isBase
+            ? '<button type="button" class="btn btn-soft-danger btn-block" data-product-action="delete" id="product-delete"' + (s.busy ? ' disabled' : '') + '>사이즈 삭제</button>'
+            : '')
+        + '</div>';
+      const nameEl = $('product-name');
+      const priceEl = $('product-price');
+      const descEl = $('product-desc');
+      const activeEl = $('product-active');
+      if (nameEl) nameEl.addEventListener('input', function () { s.name = nameEl.value; });
+      if (priceEl) priceEl.addEventListener('input', function () { s.price = priceEl.value; });
+      if (descEl) descEl.addEventListener('input', function () { s.desc = descEl.value; });
+      if (activeEl) activeEl.addEventListener('change', function () { s.active = !!activeEl.checked; });
+    }
+
+    function openProductSheet(mode, id) {
+      const isEdit = mode === 'edit';
+      const p = isEdit ? findProduct(id) : null;
+      if (isEdit && !p) { showToast('상품을 찾지 못했어요.'); return; }
+      productSheet.open = true;
+      productSheet.mode = isEdit ? 'edit' : 'add';
+      productSheet.id = p ? p.id : '';
+      productSheet.name = p ? p.name : '';
+      productSheet.price = p ? String(p.price) : '';
+      productSheet.desc = p ? p.desc : '';
+      productSheet.active = p ? p.active !== false : true;
+      productSheet.busy = false;
+      productSheet.error = '';
+      const toastEl = $('toast');
+      if (toastEl) toastEl.classList.remove('show');
+      renderProductSheet();
+      const backdrop = $('product-backdrop');
+      if (backdrop) backdrop.hidden = false;
+      const sheet = $('product-sheet');
+      if (sheet) sheet.hidden = false;
+      const nameInput = $('product-name');
+      if (nameInput) { try { nameInput.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    }
+
+    function closeProductSheet() {
+      const wasOpen = !!productSheet.open;
+      productSheet.open = false;
+      productSheet.busy = false;
+      productSheet.error = '';
+      const backdrop = $('product-backdrop');
+      if (backdrop) backdrop.hidden = true;
+      const sheet = $('product-sheet');
+      if (sheet) sheet.hidden = true;
+      return wasOpen;
+    }
+
+    async function handleProductAction(action) {
+      const s = productSheet;
+      if (action === 'close') { if (!s.busy && s.open) closeProductSheet(); return; }
+      if (!s.open || s.busy) return;
+      if (action === 'save') {
+        const input = { id: s.id, name: s.name, price: s.price, desc: s.desc, active: s.active };
+        const err = validateProductInput(input);
+        if (err) { s.error = err; renderProductSheet(); return; }
+        if (!productApiReady()) { s.error = '코드로 다시 로그인하면 상품 정보를 저장할 수 있어요.'; renderProductSheet(); return; }
+        s.error = ''; s.busy = true; renderProductSheet();
+        try {
+          const data = await photoApiPost(buildProductSavePayload(productAuth(), input));
+          const next = Array.isArray(data.products) ? normalizeProducts(data) : null;
+          if (next) photo.products = next;
+          s.busy = false;
+          const wasEdit = s.mode === 'edit';
+          closeProductSheet();
+          showToast(data.created
+            ? '새 사이즈를 추가했어요. 주문 페이지에 바로 반영돼요.'
+            : (wasEdit ? '상품 정보를 수정했어요. 주문 페이지에 바로 반영돼요.' : '상품 정보를 저장했어요.'));
+          await loadPhotos();
+        } catch (err2) {
+          s.busy = false;
+          s.error = (err2 && err2.message) || '상품 정보를 저장하지 못했어요.';
+          renderProductSheet();
+          showToast('상품 정보를 저장하지 못했어요.');
+        }
+        return;
+      }
+      if (action === 'delete') {
+        if (isBaseProduct(s.id)) return;
+        const p = findProduct(s.id);
+        if (!window.confirm('‘' + ((p && p.name) || s.id) + '’ 사이즈를 삭제할까요? 주문 페이지에서 바로 빠지고, 사진과 지난 주문은 남아요.')) return;
+        if (!productApiReady()) { s.error = '코드로 다시 로그인하면 사이즈를 삭제할 수 있어요.'; renderProductSheet(); return; }
+        s.error = ''; s.busy = true; renderProductSheet();
+        try {
+          const data = await photoApiPost(buildProductDeletePayload(productAuth(), s.id));
+          const next = Array.isArray(data.products) ? normalizeProducts(data) : null;
+          if (next) photo.products = next;
+          s.busy = false;
+          closeProductSheet();
+          showToast('사이즈를 삭제했어요. 주문 페이지에서 바로 빠져요.');
+          await loadPhotos();
+        } catch (err3) {
+          s.busy = false;
+          s.error = (err3 && err3.message) || '사이즈를 삭제하지 못했어요.';
+          renderProductSheet();
+          showToast('사이즈를 삭제하지 못했어요.');
+        }
+      }
     }
 
     /* ---------- 탭 (요약 / 주문 / 사진 = 한 페이지씩) ---------- */
@@ -3322,14 +3661,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           uploadPending(sizeId);
         } else if (action === 'api-delete') {
           deletePhotoNow(sizeId, btn.getAttribute('data-url'));
+        } else if (action === 'edit-product') {
+          openProductSheet('edit', sizeId);
         }
       });
 
       $('photo-remove-copy').addEventListener('click', async function () {
         const marks = [];
-        PHOTO_SIZES.forEach(function (sz) {
+        currentProducts().forEach(function (sz) {
           (photo.lists && photo.lists[sz.id] || []).forEach(function (url) {
-            if (photo.removals.has(url)) marks.push({ label: sz.label, url: url });
+            if (photo.removals.has(url)) marks.push({ label: sz.name || sz.id, url: url });
           });
         });
         if (!marks.length) return;
@@ -3339,6 +3680,25 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       $('photo-clear-removals').addEventListener('click', function () {
         photo.removals.clear();
         renderPhotos();
+      });
+
+      /* 상품 수정·새 사이즈 추가 바텀시트 */
+      const productAddBtn = $('product-add-btn');
+      if (productAddBtn) productAddBtn.addEventListener('click', function () { openProductSheet('add', ''); });
+      const productCloseBtn = $('product-sheet-close');
+      if (productCloseBtn) productCloseBtn.addEventListener('click', function () { handleProductAction('close'); });
+      const productBackdrop = $('product-backdrop');
+      if (productBackdrop) productBackdrop.addEventListener('click', function () { handleProductAction('close'); });
+      const productSheetEl = $('product-sheet');
+      if (productSheetEl) {
+        productSheetEl.addEventListener('click', function (ev) {
+          const btn = ev.target.closest ? ev.target.closest('[data-product-action]') : null;
+          if (!btn) return;
+          handleProductAction(btn.getAttribute('data-product-action'));
+        });
+      }
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && productSheet.open) { ev.preventDefault(); handleProductAction('close'); }
       });
 
       $('search-input').addEventListener('input', function (ev) {
@@ -3448,6 +3808,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       app: app,
       AdminCore: AdminCore,
       photo: photo,
+      productSheet: productSheet,
+      openProductSheet: openProductSheet,
+      closeProductSheet: closeProductSheet,
+      handleProductAction: handleProductAction,
+      loadProducts: loadProducts,
       orderEdit: orderEdit,
       openOrderEdit: openOrderEdit,
       closeOrderEdit: closeOrderEdit,

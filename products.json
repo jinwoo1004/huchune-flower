@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27T22:09:23+09:00",
+  "products": [
+    { "id": "mini", "name": "MINI", "price": 7000, "desc": "메인 꽃 1대 + 꽃 소재 + 그린 소재", "sortOrder": 1, "active": true },
+    { "id": "s", "name": "S SIZE", "price": 10000, "desc": "메인 꽃 3대 + 꽃 소재 + 그린 소재", "sortOrder": 2, "active": true },
+    { "id": "m", "name": "M SIZE", "price": 15000, "desc": "메인 꽃 5대 + 꽃 소재 + 그린 소재", "sortOrder": 3, "active": true },
+    { "id": "l", "name": "L SIZE", "price": 22000, "desc": "메인 꽃 7대 + 꽃 소재 + 그린 소재", "sortOrder": 4, "active": true },
+    { "id": "xl", "name": "XL SIZE", "price": 29000, "desc": "메인 꽃 10대 + 꽃 소재 + 그린 소재", "sortOrder": 5, "active": true }
+  ]
+}

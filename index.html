@@ -1084,6 +1084,7 @@ var SIZES = [
   {id:'l',    name:'L SIZE',  price:22000, desc:'메인 꽃 7대 + 꽃 소재 + 그린 소재'},
   {id:'xl',   name:'XL SIZE', price:29000, desc:'메인 꽃 10대 + 꽃 소재 + 그린 소재'}
 ];
+/* SIZES는 앱을 열 때 Apps Script ‘상품목록’(?action=products) → products.json → 기본값 순으로 다시 채워진다. */
 var BAG = 3000;
 var EXTRAS = [
   {id:'bag',    name:'꽃가방',  price:BAG,          desc:'꽃다발을 예쁘게 들고 가실 수 있어요'}
@@ -1112,7 +1113,7 @@ function tossSendUrl(amount) {
     + '&accountNo=' + encodeURIComponent(BANK_INFO.accountNo)
     + '&amount=' + amt;
 }
-var flowerPhotos = { mini: [], s: [], m: [], l: [], xl: [] };
+var flowerPhotos = emptyFlowerPhotos();
 var flowerPhotosLoaded = false;
 var $ = function(id){ return document.getElementById(id); };
 var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdLo1xwoZUbJJAi7BtG4idx_7XtDWcCTXdI0AY6mSoKLZLDIg/formResponse';
@@ -1359,26 +1360,27 @@ function itemRow(it){
   var q = state.qty[it.id] || 0;
   var ico = it.id === 'bag' ? ICON_BAG : ICON_FLOWER;
   var thumbs = (flowerPhotos && flowerPhotos[it.id]) ? flowerPhotos[it.id] : [];
+  var safeName = esc(it.name), safeDesc = esc(it.desc), safeAria = escAttr(it.name), safeId = escAttr(it.id);
   var iconHtml;
   if (thumbs.length){
-    iconHtml = '<button type="button" class="fico size-thumb" data-photo-open="' + it.id + '" data-photo-index="0" aria-label="' + escAttr(it.name + ' 꽃 사진 크게 보기' + (thumbs.length > 1 ? ' (사진 ' + thumbs.length + '장)' : '')) + '">' +
+    iconHtml = '<button type="button" class="fico size-thumb" data-photo-open="' + safeId + '" data-photo-index="0" aria-label="' + escAttr(it.name + ' 꽃 사진 크게 보기' + (thumbs.length > 1 ? ' (사진 ' + thumbs.length + '장)' : '')) + '">' +
       '<img src="' + escAttr(thumbs[0]) + '" alt="' + escAttr(it.name + ' 꽃다발 썸네일') + '" loading="lazy" decoding="async">' +
       (thumbs.length > 1 ? '<span class="thumb-count" aria-hidden="true">+' + (thumbs.length - 1) + '</span>' : '') +
       '<span class="chk">' + ICON_CHK + '</span>' +
     '</button>';
   } else {
-    iconHtml = '<span class="fico t-' + it.id + '" aria-hidden="true">' + ico + '<span class="chk">' + ICON_CHK + '</span></span>';
+    iconHtml = '<span class="fico t-' + safeId + '" aria-hidden="true">' + ico + '<span class="chk">' + ICON_CHK + '</span></span>';
   }
-  return '<div class="row item' + (q > 0 ? ' on' : '') + '" data-row="' + it.id + '">' +
+  return '<div class="row item' + (q > 0 ? ' on' : '') + '" data-row="' + safeId + '">' +
     iconHtml +
     '<div class="main">' +
-      '<div class="ttl"><span class="name">' + it.name + '</span><span class="price">' + won(it.price) + '</span></div>' +
-      '<span class="desc">' + it.desc + '</span>' +
+      '<div class="ttl"><span class="name">' + safeName + '</span><span class="price">' + won(it.price) + '</span></div>' +
+      '<span class="desc">' + safeDesc + '</span>' +
     '</div>' +
     '<div class="stepper">' +
-      '<button type="button" class="step-btn" data-dec="' + it.id + '" aria-label="' + it.name + ' 수량 줄이기"' + (q === 0 ? ' disabled' : '') + '>−</button>' +
-      '<span class="qty" data-qty="' + it.id + '" aria-live="polite">' + q + '</span>' +
-      '<button type="button" class="step-btn plus" data-inc="' + it.id + '" aria-label="' + it.name + ' 수량 늘리기"' + (q >= 99 ? ' disabled' : '') + '>+</button>' +
+      '<button type="button" class="step-btn" data-dec="' + safeId + '" aria-label="' + safeAria + ' 수량 줄이기"' + (q === 0 ? ' disabled' : '') + '>−</button>' +
+      '<span class="qty" data-qty="' + safeId + '" aria-live="polite">' + q + '</span>' +
+      '<button type="button" class="step-btn plus" data-inc="' + safeId + '" aria-label="' + safeAria + ' 수량 늘리기"' + (q >= 99 ? ' disabled' : '') + '>+</button>' +
     '</div>' +
   '</div>';
 }
@@ -1389,12 +1391,17 @@ function renderSize(){
 }
 
 function escAttr(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function emptyFlowerPhotos(){ return { mini: [], s: [], m: [], l: [], xl: [] }; }
+function emptyFlowerPhotos(){
+  var out = {};
+  for (var i = 0; i < SIZES.length; i++) out[SIZES[i].id] = [];
+  return out;
+}
 function normalizeFlowerPhotos(doc){
   var out = emptyFlowerPhotos();
   var sizes = (doc && typeof doc === 'object' && doc.sizes && typeof doc.sizes === 'object') ? doc.sizes : {};
-  for (var i = 0; i < SIZES.length; i++){
-    var id = SIZES[i].id;
+  var ids = Object.keys(out);
+  for (var k = 0; k < ids.length; k++){
+    var id = ids[k];
     var arr = Array.isArray(sizes[id]) ? sizes[id] : [];
     for (var j = 0; j < arr.length; j++){
       var it = arr[j];
@@ -1409,6 +1416,78 @@ function fetchFlowerPhotoDoc(url){
     if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 0));
     return res.json();
   });
+}
+/* 상품(사이즈) 목록: PHOTO_API_URL ?action=products → 실패하면 products.json → 둘 다 없으면 기본 SIZES 그대로 */
+function sanitizeProductList(doc){
+  var list = (doc && typeof doc === 'object' && Array.isArray(doc.products)) ? doc.products : null;
+  if (!list) return null;
+  var out = [];
+  var seen = {};
+  for (var i = 0; i < list.length; i++){
+    var p = list[i];
+    if (!p || typeof p !== 'object') continue;
+    var id = String(p.id == null ? '' : p.id).trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{0,23}$/.test(id) || seen[id]) continue;
+    if (p.active === false || p.active === 'N' || p.active === 'n' || p.active === 0 || p.active === 'false') continue;
+    var name = String(p.name == null ? '' : p.name).trim();
+    var price = Number(p.price);
+    if (!name || !isFinite(price) || price <= 0) continue;
+    var rawSort = Number(p.sortOrder != null ? p.sortOrder : p.sort_order);
+    seen[id] = true;
+    out.push({
+      id: id, name: name, price: Math.round(price),
+      desc: String(p.desc == null ? '' : p.desc).trim(),
+      _sort: (isFinite(rawSort) && rawSort > 0) ? rawSort : 0, _idx: i
+    });
+  }
+  if (!out.length) return null;
+  out.sort(function(a, b){ return (a._sort || 9999) - (b._sort || 9999) || (a._idx - b._idx); });
+  for (var k = 0; k < out.length; k++){ delete out[k]._sort; delete out[k]._idx; }
+  return out;
+}
+function applyProducts(list){
+  if (!Array.isArray(list) || !list.length) return;
+  SIZES = list.map(function(p){ return { id: p.id, name: p.name, price: p.price, desc: p.desc }; });
+  SIZES.concat(EXTRAS).forEach(function(it){
+    if (state.qty[it.id] === undefined){
+      var raw = null;
+      try { raw = localStorage.getItem('qty_' + it.id); } catch(e){}
+      var q = parseInt(raw, 10);
+      state.qty[it.id] = (isNaN(q) || q < 0) ? 0 : Math.min(99, q);
+    }
+  });
+  var next = emptyFlowerPhotos();
+  for (var i = 0; i < SIZES.length; i++){
+    var id = SIZES[i].id;
+    if (flowerPhotos && flowerPhotos[id] && flowerPhotos[id].length) next[id] = flowerPhotos[id].slice();
+  }
+  flowerPhotos = next;
+  if (currentView === 'order' && $('screen')){
+    if (state.step === 0) draw();
+    else refresh();
+  } else {
+    try { refresh(); } catch(e){}
+  }
+}
+function loadProducts(){
+  var apiPromise = PHOTO_API_URL
+    ? fetchFlowerPhotoDoc(PHOTO_API_URL + (PHOTO_API_URL.indexOf('?') === -1 ? '?' : '&') + 'action=products&ts=' + Date.now())
+        .then(function(doc){
+          var list = sanitizeProductList(doc);
+          if (!list) throw new Error('no-products');
+          return list;
+        })
+        .catch(function(){ return null; })
+    : Promise.resolve(null);
+  return apiPromise.then(function(fromApi){
+    if (fromApi) return fromApi;
+    return fetchFlowerPhotoDoc('products.json?ts=' + Date.now())
+      .then(function(doc){ return sanitizeProductList(doc); })
+      .catch(function(){ return null; });
+  }).then(function(list){
+    if (list && list.length){ applyProducts(list); return true; }
+    return false;
+  }).catch(function(){ return false; });
 }
 /* 주문 페이지 꽃 사진 목록: PHOTO_API_URL(App Script) 먼저 → 실패하거나 빈 값이면 photos.json */
 function loadFlowerPhotos(){
@@ -1748,7 +1827,7 @@ function itemsHTML(){
   var rows = '';
   allItems().forEach(function(it){
     var q = state.qty[it.id] || 0;
-    if (q > 0) rows += '<div class="rcpt-row"><span>' + it.name + ' <em>× ' + q + '</em></span><b>' + won(it.price * q) + '</b></div>';
+    if (q > 0) rows += '<div class="rcpt-row"><span>' + esc(it.name) + ' <em>× ' + q + '</em></span><b>' + won(it.price * q) + '</b></div>';
   });
   return rows || '<div class="rcpt-row"><span>담은 상품이 없어요</span><b>0원</b></div>';
 }
@@ -2745,7 +2824,7 @@ function buildOrderFormParams(){
   params.set(FORM_ENTRIES.total, String(totalPrice()));
   params.set(FORM_ENTRIES.qty, String(totalQty()));
   SIZES.forEach(function(s){
-    params.set(SIZE_QTY_ENTRIES[s.id], String(state.qty[s.id] || 0));
+    if (SIZE_QTY_ENTRIES[s.id]) params.set(SIZE_QTY_ENTRIES[s.id], String(state.qty[s.id] || 0));
   });
   params.set(FORM_ENTRIES.qtyBag, String(state.qty.bag || 0));
   return params;
@@ -3259,7 +3338,7 @@ $('reviewMore').addEventListener('click', function(){
   initPhotoViewer();
   draw();
   showView(location.hash === '#order' ? 'order' : 'home');
-  loadFlowerPhotos();
+  loadProducts().then(function(){ return loadFlowerPhotos(); });
 })();
 
 /* ---------- 홈 화면 추가(PWA): 설치 배너 · iOS 안내 · 서비스 워커 ---------- */
