@@ -1296,6 +1296,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function AppError(code, message) { this.code = code; this.message = message; }
 
     /* ---------- 화면 전환 ---------- */
+    /* iOS 26 fixed 바 문제로 스크롤은 window가 아니라 앱 셸 안의 .main이 담당한다 */
+    function scrollMainTop() {
+      const main = document.querySelector('.main');
+      if (main) { try { main.scrollTop = 0; } catch (e) { /* ignore */ } }
+    }
+
     function showView(name) {
       $('view-login').hidden = name !== 'login';
       $('view-dashboard').hidden = name !== 'dashboard';
@@ -1303,7 +1309,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const input = $('code-input');
         if (input) { try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } }
       }
-      window.scrollTo(0, 0);
+      scrollMainTop();
+      try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
     }
 
     function showLoginError(message) {
@@ -1919,9 +1926,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (app.tab !== 'summary') selectTab('summary');
       renderDashboard();
       const card = document.querySelector('.profit-card');
-      if (card && card.getBoundingClientRect) {
-        const top = card.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - 88;
-        try { window.scrollTo(0, Math.max(0, top)); } catch (e) { /* ignore */ }
+      const main = document.querySelector('.main');
+      if (card && main && card.getBoundingClientRect && main.getBoundingClientRect) {
+        const top = card.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 12;
+        try { main.scrollTop = Math.max(0, top); } catch (e) { /* ignore */ }
       }
     }
 
@@ -3186,7 +3194,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           try { location.hash = tab; } catch (e) { /* ignore */ }
         }
       }
-      if (changed) window.scrollTo(0, 0);
+      if (changed) scrollMainTop();
     }
 
     function normalizeHash(tab) {
