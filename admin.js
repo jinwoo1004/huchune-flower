@@ -3011,7 +3011,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     /* ---------- 이벤트 연결 ---------- */
     function init() {
       $('code-form').addEventListener('submit', handleCodeSubmit);
-      $('leave-btn').addEventListener('click', handleLeave);
       $('refresh-btn').addEventListener('click', handleRefresh);
       $('tab-summary').addEventListener('click', function () { selectTab('summary'); });
       $('tab-orders').addEventListener('click', function () { selectTab('orders'); });
