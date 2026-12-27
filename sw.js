@@ -1,6 +1,6 @@
 /* 후추네 주문 페이지 서비스 워커
  * - 정적 자산(index.html · manifest.webmanifest · icons/*)만 네트워크 우선으로 캐시한다.
- * - 주문/리뷰 POST, 외부 도메인, admin.html, admin.js, data/, photos.json, reviews.json,
+ * - 주문/리뷰 POST, 외부 도메인, admin.html, admin.js, data/, photos.json, products.json, reviews.json,
  *   photos/, 그 밖의 모든 동적 요청은 절대 가로채거나 캐시하지 않는다(네트워크 기본 처리).
  * - 새 배포가 바로 반영되도록 항상 네트워크를 먼저 시도하고, 실패할 때만 캐시로 폴백한다.
  */
@@ -47,7 +47,7 @@ self.addEventListener('activate', function (event) {
 function mustBypass(url) {
   if (url.origin !== self.location.origin) return true;
   var p = url.pathname;
-  if (/\/(?:admin\.html|admin\.js|photos\.json|reviews\.json)$/.test(p)) return true;
+  if (/\/(?:admin\.html|admin\.js|photos\.json|products\.json|reviews\.json)$/.test(p)) return true;
   if (/(?:^|\/)data\//.test(p)) return true;
   if (/(?:^|\/)photos\//.test(p)) return true;
   return false;

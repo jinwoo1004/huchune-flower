@@ -95,17 +95,24 @@
   /* ===== 대시보드 상단 ===== */
   .topbar{
     flex:0 0 auto;position:relative;z-index:10;background:#fff;
+    padding-top:env(safe-area-inset-top);
   }
   .topbar-inner{
     max-width:1040px;margin:0 auto;padding:10px 20px;
     display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
   }
   .topbar-brand{display:flex;align-items:baseline;gap:7px;min-width:0}
-  .topbar-brand-name{font-size:18px;font-weight:800;letter-spacing:-0.5px;white-space:nowrap}
-  .topbar-brand-sub{font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:-0.1px;white-space:nowrap}
+  .topbar-brand-name{font-size:20px;font-weight:800;color:var(--ink);letter-spacing:-0.5px;white-space:nowrap}
+  .topbar-brand-sub{font-size:12.5px;font-weight:700;color:var(--text-mid);letter-spacing:-0.1px;white-space:nowrap}
   .top-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .top-actions .btn-ghost{color:var(--ink);font-weight:700}
+  .refresh-btn{gap:5px;padding:0 11px;height:36px;font-size:13.5px}
+  .refresh-btn .refresh-ico{width:15px;height:15px;flex:0 0 auto;display:block}
+  .refresh-btn.is-spinning .refresh-ico{animation:refreshSpin .7s linear infinite}
+  @keyframes refreshSpin{to{transform:rotate(360deg)}}
+  .refresh-btn:disabled{opacity:.7}
   .freshness{
-    font-size:12.5px;font-weight:600;color:var(--sub);letter-spacing:-0.1px;white-space:nowrap;
+    font-size:12.5px;font-weight:700;color:#333D4B;letter-spacing:-0.1px;white-space:nowrap;
     padding:6px 10px;border-radius:99px;background:var(--fill);
   }
   .freshness.stale{background:var(--warn-bg);color:var(--warn-ink);box-shadow:inset 0 0 0 1px var(--warn-line)}
@@ -121,19 +128,19 @@
   .tabs{max-width:1040px;margin:0 auto;padding:0 20px;display:flex;border-bottom:1px solid var(--line-strong)}
   .tab{
     flex:1;text-align:center;border:none;background:none;padding:11px 2px 10px;
-    font-size:16.5px;font-weight:700;color:var(--muted);cursor:pointer;letter-spacing:-0.3px;
+    font-size:16.5px;font-weight:700;color:var(--text-mid);cursor:pointer;letter-spacing:-0.3px;
     position:relative;top:1px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;
     transition:color .15s;
   }
   .tab:hover{color:var(--ink)}
   .tab.is-active{color:var(--accent-deep);font-weight:800;border-bottom-color:var(--accent)}
   .tabpanel{animation:tabIn .22s cubic-bezier(.22,.8,.3,1) both}
-  @keyframes tabIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes tabIn{from{transform:translateY(8px)}to{transform:none}}
 
   .page-head{margin:0 0 14px}
-  .overline{font-size:13px;font-weight:700;color:var(--accent);margin:0;letter-spacing:-0.2px}
-  .page-head h1{font-size:28px;font-weight:800;letter-spacing:-0.7px;margin:2px 0 4px;line-height:1.25}
-  .page-sub{font-size:13px;color:var(--muted);margin:0;letter-spacing:-0.1px}
+  .overline{font-size:13px;font-weight:700;color:var(--accent-deep);margin:0;letter-spacing:-0.2px}
+  .page-head h1{font-size:28px;font-weight:800;color:var(--ink);letter-spacing:-0.7px;margin:2px 0 4px;line-height:1.25}
+  .page-sub{font-size:13px;font-weight:500;color:var(--sub);margin:0;letter-spacing:-0.1px}
 
   .banner{
     border-radius:16px;padding:11px 14px;font-size:13.5px;font-weight:600;letter-spacing:-0.2px;
@@ -414,6 +421,26 @@
   }
   .photo-bar button{border:none;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff;white-space:nowrap}
   .photo-bar button.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+
+  /* ===== 상품·사진 탭 — 상품 정보 헤드 · 수정 · 새 사이즈 추가 ===== */
+  .product-toolbar{display:flex;justify-content:stretch;margin:0 0 12px}
+  .product-add-btn{width:100%;height:48px;font-size:15.5px;border-radius:14px;letter-spacing:-.2px}
+  .photo-group.is-hidden{opacity:.72}
+  .product-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #fff}
+  .product-info{min-width:0;flex:1 1 auto}
+  .product-title-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+  .product-name{font-size:17px;font-weight:800;letter-spacing:-.4px;margin:0;line-height:1.3;overflow-wrap:anywhere}
+  .product-price{font-size:15.5px;font-weight:800;color:var(--accent-deep);letter-spacing:-.2px;font-variant-numeric:tabular-nums;margin:3px 0 0}
+  .product-desc{font-size:12.5px;font-weight:500;color:var(--sub);line-height:1.5;letter-spacing:-.15px;margin:3px 0 0;overflow-wrap:anywhere}
+  .product-hidden-badge{font-size:11px;font-weight:700;color:var(--sub);background:#fff;border-radius:99px;padding:2px 8px;box-shadow:inset 0 0 0 1px var(--line-strong);white-space:nowrap}
+  .product-edit-btn{flex:0 0 auto;height:36px;padding:0 14px;font-size:13.5px;border-radius:11px;background:#fff;color:var(--accent-deep);box-shadow:inset 0 0 0 1px var(--accent-line)}
+  .product-edit-btn:hover{background:var(--accent-weak)}
+  .photo-group-head h3.photo-group-title{font-size:13px;font-weight:700;color:var(--sub);letter-spacing:-.1px;margin:0;display:flex;align-items:center;gap:7px}
+  .product-switch-row{display:flex;align-items:flex-start;gap:10px;background:var(--fill);border-radius:14px;padding:12px 14px;margin:2px 0 12px}
+  .product-switch-row .switch{height:24px;padding:0;flex:0 0 auto;margin-top:1px}
+  .product-switch-label{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .product-switch-label b{font-size:14px;font-weight:700;color:var(--ink);letter-spacing:-.2px}
+  .product-switch-label small{font-size:11.5px;font-weight:500;color:var(--muted);line-height:1.45;letter-spacing:-.1px}
   .toast{
     position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
     background:var(--ink);color:#fff;font-size:13.5px;font-weight:600;padding:11px 16px;border-radius:14px;
@@ -446,12 +473,12 @@
   .sheet-close{flex:0 0 auto;border:none;background:var(--fill);color:var(--sub);border-radius:10px;height:34px;padding:0 12px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
   .sheet-close:hover{background:var(--line-strong)}
   /* 본문만 스크롤하고 하단 버튼(저장하기·주문 삭제)은 시트 맨 아래에 고정 */
-  #order-edit-body{
+  #order-edit-body,.sheet-body{
     flex:1 1 auto;min-height:0;min-width:0;width:100%;max-width:100%;
     overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
     padding:0 20px 12px;
   }
-  #order-edit-footer{
+  #order-edit-footer,.sheet-footer{
     flex:0 0 auto;min-width:0;width:100%;max-width:100%;
     background:#fff;border-top:1px solid var(--line);
     padding:12px 20px 14px;
@@ -519,7 +546,7 @@
   .oe-request-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;min-width:0}
   .oe-request-actions .btn{height:44px;font-size:14.5px;flex:1 1 0;min-width:0;padding:0 10px}
   @media (max-width: 480px){
-    .sheet-head,#order-edit-body,#order-edit-footer{padding-left:16px;padding-right:16px}
+    .sheet-head,#order-edit-body,#order-edit-footer,.sheet-body,.sheet-footer{padding-left:16px;padding-right:16px}
     .oe-row2{grid-template-columns:minmax(0,1fr)}
     .oe-total b{font-size:22px}
   }
@@ -700,8 +727,9 @@
     .car-copy-btn{height:38px;padding:0 16px;font-size:14px}
   }
   @media (max-width: 480px){
-    .topbar-inner{padding:6px 20px;gap:6px}
-    .topbar-brand-sub{display:none}
+    .topbar-inner{padding:8px 20px;gap:6px}
+    .topbar-brand-name{font-size:19px}
+    .topbar-brand-sub{display:inline}
     .freshness{font-size:11.5px;padding:5px 8px}
     .btn-ghost{height:34px;padding:0 9px;font-size:12.5px}
     .tabs{padding:0 20px}
@@ -780,13 +808,16 @@
       </div>
       <div class="top-actions">
         <span id="freshness" class="freshness" title="데이터 갱신 시각">–</span>
-        <button id="refresh-btn" type="button" class="btn btn-ghost">새로고침</button>
+        <button id="refresh-btn" type="button" class="btn btn-ghost refresh-btn" aria-label="새로고침" title="새로고침">
+          <svg class="refresh-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4.5v4.5h-4.5"/></svg>
+          <span>새로고침</span>
+        </button>
       </div>
     </div>
     <nav class="tabs" role="tablist" aria-label="관리자 메뉴">
       <button type="button" class="tab is-active" id="tab-summary" role="tab" aria-selected="true" aria-controls="panel-summary">요약</button>
       <button type="button" class="tab" id="tab-orders" role="tab" aria-selected="false" aria-controls="panel-orders">주문</button>
-      <button type="button" class="tab" id="tab-photos" role="tab" aria-selected="false" aria-controls="panel-photos">사진</button>
+      <button type="button" class="tab" id="tab-photos" role="tab" aria-selected="false" aria-controls="panel-photos">상품·사진</button>
     </nav>
   </header>
 
@@ -983,22 +1014,25 @@
       </p>
     </div>
 
-    <!-- 사진 관리 탭 -->
+    <!-- 상품·사진 관리 탭 -->
     <div id="panel-photos" class="tabpanel" role="tabpanel" aria-labelledby="tab-photos" hidden>
       <div class="page-head">
         <p class="overline">후추네</p>
-        <h1>꽃 사진 관리</h1>
-        <p class="page-sub">주문 페이지에 보여 줄 사이즈별 꽃 사진을 관리해요. (MINI · S · M · L · XL)</p>
+        <h1>상품·사진 관리</h1>
+        <p class="page-sub">사이즈별 이름·가격·설명을 고치거나 새 사이즈를 추가하고, 주문 페이지에 보여 줄 꽃 사진을 관리해요.</p>
       </div>
 
       <div class="photo-intro" id="photo-intro">
+        <b>상품 수정</b> — 사이즈 카드의 <b>수정</b>을 누르면 이름·가격·설명·노출을 바꾸고, <b>+ 새 사이즈 추가</b>로 새 사이즈를 만들 수 있어요.<br>
         <b>사진 올리기</b> — 사이즈별 <b>사진 올리기</b>를 눌러 사진을 고르면 이 브라우저에서 자동으로 줄여 미리보기를 보여 줘요.
-        <b>피클에게 전달</b>을 누르면 전달 문구가 복사되고 사진이 내려받아져요. 내려받은 사진을 피클과의 채팅에 함께 보내면
-        피클이 사이트에 올려 주문 페이지에 반영해요.<br>
-        <b>사진 삭제</b> — 지우고 싶은 사진의 <b>삭제 요청</b>을 누른 뒤 아래 문구를 복사해 피클에게 보내면 돼요.
+        <b>바로 올리기</b>를 누르면 주문 페이지에 바로 반영돼요.<br>
+        <b>사진 삭제</b> — 지우고 싶은 사진의 <b>삭제</b>를 누르면 확인 한 번 후 주문 페이지에서 바로 빠져요.
       </div>
       <div id="photo-api-note" class="photo-api-note" hidden></div>
 
+      <div class="product-toolbar">
+        <button type="button" id="product-add-btn" class="btn btn-primary product-add-btn">+ 새 사이즈 추가</button>
+      </div>
       <div id="photo-error" class="banner banner-error" role="alert" hidden></div>
       <div id="photo-groups" class="photo-groups"></div>
 
@@ -1029,6 +1063,18 @@
   </div>
   <div id="order-edit-body"></div>
   <div id="order-edit-footer" class="oe-footer"></div>
+</section>
+
+<!-- 상품 수정·새 사이즈 추가 바텀시트 -->
+<div id="product-backdrop" class="sheet-backdrop" hidden></div>
+<section id="product-sheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="product-sheet-title" hidden>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="product-sheet-title">새 사이즈 추가</h2>
+    <button type="button" id="product-sheet-close" class="sheet-close" data-product-action="close">닫기</button>
+  </div>
+  <div id="product-sheet-body" class="sheet-body"></div>
+  <div id="product-sheet-footer" class="sheet-footer"></div>
 </section>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
