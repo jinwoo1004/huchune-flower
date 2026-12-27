@@ -945,10 +945,11 @@ function buildOrderDeletePayload(code, orderId) {
   };
 }
 
-/** 연동 여부 분기: 'api'(바로 저장) | 'relogin'(코드 재로그인 필요) | 'request'(피클 전달 문구) */
-function orderApiMode(apiUrl, code) {
+/** 연동 여부 분기: 'api'(바로 저장) | 'relogin'(코드 재로그인 필요) | 'request'(피클 전달 문구)
+ *  자동 로그인 상태에서는 코드 원문 대신 codeHash가 있으므로 둘 중 하나만 있어도 인증할 수 있다. */
+function orderApiMode(apiUrl, code, codeHash) {
   if (!String(apiUrl == null ? '' : apiUrl).trim()) return 'request';
-  if (!code) return 'relogin';
+  if (!code && !codeHash) return 'relogin';
   return 'api';
 }
 
@@ -2101,7 +2102,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function orderEditMode() {
-      return orderApiMode(orderApiUrl(), app.code);
+      return orderApiMode(orderApiUrl(), app.code, app.codeHash);
     }
 
     function findOrderRowByKey(key) {
@@ -2328,12 +2329,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     async function orderApiPost(payload) {
       const url = orderApiUrl();
+      // 자동 로그인 상태(코드 원문 없음)에서는 purchaseApiPost처럼 codeHash로 인증한다.
+      const body = Object.assign({}, payload);
+      if (!body.code && app.codeHash) body.codeHash = app.codeHash;
       let res;
       try {
         res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(body),
           redirect: 'follow',
         });
       } catch (e) {
@@ -2419,7 +2423,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         d.error = '';
         renderOrderEditSheet();
         try {
-          const data = await orderApiPost(buildOrderEditPayload(app.code, row.orderNo, edit));
+          const data = await orderApiPost(buildOrderEditPayload(app.code || '', row.orderNo, edit));
           const updated = applyOrderEditResponseToRow(row, edit, data);
           Object.keys(updated).forEach(function (k) { row[k] = updated[k]; });
           d.saving = false;
@@ -2455,7 +2459,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         d.error = '';
         renderOrderEditSheet();
         try {
-          await orderApiPost(buildOrderDeletePayload(app.code, row.orderNo));
+          await orderApiPost(buildOrderDeletePayload(app.code || '', row.orderNo));
           const rows = (app.snapshot && Array.isArray(app.snapshot.rows)) ? app.snapshot.rows : [];
           const idx = rows.indexOf(row);
           if (idx >= 0) rows.splice(idx, 1);
