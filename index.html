@@ -468,11 +468,49 @@
   .choice-sub{font-size:13px;font-weight:500;letter-spacing:-.2px;color:var(--sub)}
   .choice-chev{flex:0 0 auto;font-size:22px;line-height:1;font-weight:400;color:var(--hint)}
   .finish-close{margin-top:10px;min-height:44px}
+  /* 입금 후 마무리 화면: 픽업 안내 (밝은 화면에서 내용이 길어져도 위가 잘리지 않게 상단 정렬) */
+  .finish-overlay.paid .finish-in{justify-content:flex-start;padding-top:calc(22px + env(safe-area-inset-top))}
+  .finish-paid{margin:0 0 16px;display:flex;flex-direction:column;gap:12px}
+  .pickup-notice{display:flex;align-items:flex-start;gap:10px;padding:13px 14px;border-radius:16px;background:#FFF6E5;border:1px solid #FFD98A;color:#8A4B00}
+  .pickup-notice-ico{flex:0 0 auto;width:24px;height:24px;margin-top:1px;border-radius:50%;background:#F59E0B;color:#fff;display:grid;place-items:center;font-size:15px;font-weight:800;line-height:1}
+  .pickup-notice strong{display:block;font-size:15px;font-weight:800;letter-spacing:-.3px;line-height:1.35}
+  .pickup-notice p{margin:3px 0 0;font-size:13px;font-weight:600;line-height:1.45;letter-spacing:-.2px;color:#9A5B00}
+  .pickup-card{background:#fff;border:1px solid var(--line-strong);border-radius:16px;padding:18px 16px;display:flex;flex-direction:column;gap:15px}
+  .pg-title{margin:0;font-size:18px;font-weight:800;line-height:1.35;letter-spacing:-.5px;color:var(--ink)}
+  .pg-sec{display:flex;flex-direction:column;gap:5px}
+  .pg-sec + .pg-sec{border-top:1px solid var(--line);padding-top:15px}
+  .pg-label{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:800;line-height:1.4;letter-spacing:-.3px;color:var(--ink)}
+  .pg-ico{font-size:14px;line-height:1}
+  .pg-tag{font-style:normal;font-size:11px;font-weight:700;line-height:1.4;letter-spacing:-.1px;color:#D92D20;background:#FFEFEF;border-radius:99px;padding:1px 7px}
+  .pg-place{margin:0;font-size:15.5px;font-weight:800;line-height:1.45;letter-spacing:-.3px;color:var(--ink)}
+  .pg-desc{margin:0;font-size:13.5px;font-weight:500;line-height:1.55;letter-spacing:-.25px;color:#4E5968}
+  .pg-key{font-weight:800;color:var(--accent-deep)}
+  .pg-acct{margin:4px 0;padding:11px 13px;border-radius:12px;background:var(--fill);display:flex;flex-direction:column;gap:6px}
+  .pg-acct-row{display:flex;align-items:baseline;gap:10px;margin:0;font-size:13.5px;letter-spacing:-.2px}
+  .pg-acct-row dt{flex:0 0 54px;margin:0;font-size:12.5px;font-weight:600;color:var(--sub)}
+  .pg-acct-row dd{margin:0;font-weight:700;color:var(--ink)}
+  .pg-acct-row dd.pg-num{font-size:15px;font-weight:800;letter-spacing:-.1px;color:var(--accent-deep);font-variant-numeric:tabular-nums}
+  .pg-example{align-self:flex-start;margin-top:2px;padding:3px 9px;border-radius:8px;background:var(--fill);font-size:12.5px;font-weight:600;letter-spacing:-.2px;color:var(--sub)}
+  .pg-steps{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:9px;counter-reset:pgstep}
+  .pg-steps li{position:relative;padding-left:25px;font-size:13.5px;font-weight:500;line-height:1.55;letter-spacing:-.25px;color:#4E5968;counter-increment:pgstep}
+  .pg-steps li::before{content:counter(pgstep);position:absolute;left:0;top:1px;width:18px;height:18px;border-radius:50%;background:var(--accent-weak);color:var(--accent-deep);font-size:11.5px;font-weight:800;line-height:18px;text-align:center}
+  .pg-door{display:inline-flex;align-items:center;gap:7px;margin-top:7px;padding:8px 14px;border-radius:12px;background:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(49,130,246,.22)}
+  .pg-door span{font-size:14px;line-height:1}
+  .pg-door b{font-size:18px;font-weight:800;letter-spacing:.4px;font-variant-numeric:tabular-nums}
+  .pickup-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pickup-btn{height:50px;padding:0 10px;border-radius:14px;border:1px solid var(--accent-line);background:var(--accent-weak);color:var(--accent-deep);font-family:inherit;font-size:15px;font-weight:700;letter-spacing:-.3px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:transform .1s,filter .15s}
+  .pickup-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pickup-btn:active{transform:scale(.98);filter:brightness(.97)}
+  .pickup-btn svg{width:18px;height:18px;display:block;flex:0 0 auto}
+  .pickup-feedback{margin:0;min-height:19px;font-size:13px;font-weight:600;line-height:1.45;letter-spacing:-.2px;text-align:center;color:var(--accent-deep)}
+  .pickup-feedback.err{color:#D92D20}
+  .pickup-feedback:empty{display:none}
   .finish-overlay.open .check{animation:checkPop .5s cubic-bezier(.2,1.5,.4,1) both}
   .finish-overlay.open .check svg path{animation:checkDraw .32s .18s ease-out both}
-  .finish-overlay.open .finish-head, .finish-overlay.open .choice, .finish-overlay.open .finish-close{animation:finishIn .3s cubic-bezier(.22,.8,.3,1) both}
-  .finish-overlay.open .choice:nth-child(1){animation-delay:.05s}
-  .finish-overlay.open .choice:nth-child(2){animation-delay:.1s}
+  .finish-overlay.open .finish-head, .finish-overlay.open .finish-paid, .finish-overlay.open .choice, .finish-overlay.open .finish-close{animation:finishIn .3s cubic-bezier(.22,.8,.3,1) both}
+  .finish-overlay.open .finish-paid{animation-delay:.04s}
+  .finish-overlay.open .choice:nth-child(1){animation-delay:.08s}
+  .finish-overlay.open .choice:nth-child(2){animation-delay:.12s}
   .finish-overlay.open .finish-close{animation-delay:.16s}
   @keyframes finishIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
@@ -525,7 +563,7 @@
 
   @media (prefers-reduced-motion: reduce){
     .stepview,.sheet.open,.sheet-in,.done-overlay.open,.review-overlay.open,.finish-overlay.open{animation:none}
-    .done-overlay.open .check,.done-overlay.open .check svg path,.review-overlay.done .review-done .check,.review-overlay.done .review-done .check svg path,.finish-overlay.open .check,.finish-overlay.open .check svg path,.finish-overlay.open .finish-head,.finish-overlay.open .choice,.finish-overlay.open .finish-close,.cd-ring.run .cd-bar{animation:none}
+    .done-overlay.open .check,.done-overlay.open .check svg path,.review-overlay.done .review-done .check,.review-overlay.done .review-done .check svg path,.finish-overlay.open .check,.finish-overlay.open .check svg path,.finish-overlay.open .finish-head,.finish-overlay.open .finish-paid,.finish-overlay.open .choice,.finish-overlay.open .finish-close,.cd-ring.run .cd-bar{animation:none}
     .check svg path{stroke-dashoffset:0}
     .qty.bump,.star.pop svg{animation:none}
     .prog i b,.order-toggle .chev,.star,.done-bubble{transition:none}
@@ -659,6 +697,63 @@
       <h2 id="finishTitle">주문이 접수됐어요</h2>
       <p id="finishSub">꽃 준비되면 픽업 시간에 맞춰 드릴게요</p>
       <p class="finish-warn" id="finishWarn" hidden>입금이 확인되지 않는 경우 주문이 확정되지 않습니다.</p>
+    </div>
+    <div class="finish-paid" id="finishPaid" hidden>
+      <div class="pickup-notice" role="note">
+        <span class="pickup-notice-ico" aria-hidden="true">!</span>
+        <div>
+          <strong>한 번 닫으면 다시 보기 어려워요</strong>
+          <p>메모해 두거나 아래 버튼으로 복사·캡처 저장해 주세요.</p>
+        </div>
+      </div>
+      <section class="pickup-card" id="pickupGuideCard" aria-label="픽업 안내">
+        <h3 class="pg-title">예약하신 꽃다발이 준비되었습니다!</h3>
+        <div class="pg-sec">
+          <div class="pg-label"><span class="pg-ico" aria-hidden="true">📍</span>픽업 장소</div>
+          <p class="pg-place">평촌 엘프라우드 118동 2501호 앞 복도</p>
+        </div>
+        <div class="pg-sec">
+          <div class="pg-label"><span class="pg-ico" aria-hidden="true">💳</span>결제 안내<em class="pg-tag">선입금 필수</em></div>
+          <p class="pg-desc">원활한 픽업 진행을 위해 꽃다발 픽업 전 선입금 부탁드립니다.</p>
+          <dl class="pg-acct">
+            <div class="pg-acct-row"><dt>은행</dt><dd>신한은행</dd></div>
+            <div class="pg-acct-row"><dt>계좌번호</dt><dd class="pg-num">110-5396-70324</dd></div>
+            <div class="pg-acct-row"><dt>예금주</dt><dd>이예지</dd></div>
+          </dl>
+          <p class="pg-desc">입금 확인 후 픽업 부탁드립니다.</p>
+        </div>
+        <div class="pg-sec">
+          <div class="pg-label"><span class="pg-ico" aria-hidden="true">⏰</span>방문 시간 등록<em class="pg-tag">필수</em></div>
+          <p class="pg-desc">원활한 픽업 준비와 관리를 위해 당근 채팅창 왼쪽 상단에 있는 <b class="pg-key">‘약속 잡기’</b> 버튼을 눌러 방문 예정 시간을 등록해 주세요!</p>
+          <p class="pg-desc">정확한 시간이 아니더라도 대략적인 방문 시간으로 설정해 주시면 됩니다.</p>
+        </div>
+        <div class="pg-sec">
+          <div class="pg-label"><span class="pg-ico" aria-hidden="true">🚗</span>차량으로 방문하시는 경우</div>
+          <p class="pg-desc">차량 등록이 필요하므로 방문 전 당근 채팅으로 차량번호를 별도로 보내주세요!</p>
+          <span class="pg-example">예) 12가 3456</span>
+        </div>
+        <div class="pg-sec">
+          <div class="pg-label"><span class="pg-ico" aria-hidden="true">💐</span>픽업 방법</div>
+          <ol class="pg-steps">
+            <li>평촌 엘프라우드 118동으로 오셔서 25층 2501호 앞으로 와주세요.</li>
+            <li>현관 비밀번호를 입력해 주세요.
+              <span class="pg-door"><span aria-hidden="true">🔑</span><b>2501# 0701#</b></span>
+            </li>
+            <li>복도 선반 위 물통에 담겨 있는 꽃다발을 가져가 주세요.</li>
+          </ol>
+        </div>
+      </section>
+      <div class="pickup-actions">
+        <button type="button" class="pickup-btn" id="pickupCopyBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V6.5A2.5 2.5 0 017.5 4H15"/></svg>
+          <span>복사하기</span>
+        </button>
+        <button type="button" class="pickup-btn primary" id="pickupSaveBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6" fill="currentColor" stroke="none"/><path d="M4.5 17l4.6-4.2 3.3 3 2.6-2.3 4.5 3.8"/></svg>
+          <span>캡처 저장하기</span>
+        </button>
+      </div>
+      <p class="pickup-feedback" id="pickupFeedback" role="status" aria-live="polite"></p>
     </div>
     <div class="finish-choices">
       <button type="button" class="choice" id="finishReview">
@@ -1825,13 +1920,499 @@ function openFinish(mode){
     ? '송금해 주셔서 감사해요. 입금 확인 후 픽업 시간에 맞춰 준비해 드릴게요.'
     : '입금이 확인되어야 주문이 확정돼요. 픽업 전까지 송금해 주세요.';
   $('finishWarn').hidden = !paid;
+  $('finishPaid').hidden = !paid;
+  if (paid) resetPickupGuideState();
   $('doneSheet').classList.remove('open');
   var fs = $('finishSheet');
   fs.classList.remove('open');
+  fs.classList.toggle('paid', paid);
   void fs.offsetWidth;
   fs.classList.add('open');
   document.documentElement.classList.add('locked');
   fs.scrollTop = 0;
+}
+
+/* 입금 후 마무리 화면의 픽업 안내: 복사하기 · 캡처 저장하기 */
+var PICKUP_INFO = {
+  place: '평촌 엘프라우드 118동 2501호 앞 복도',
+  bank: '신한은행',
+  account: '110-5396-70324',
+  holder: '이예지',
+  door: '2501# 0701#',
+  carExample: '12가 3456',
+  fileName: '후추네-픽업안내.png'
+};
+var pickupDone = false; /* 복사·저장 버튼으로 픽업 안내를 보관했는지 (닫기 확인용) */
+var pickupBtnTimer = 0;
+
+function pickupGuideText(){
+  return [
+    '예약하신 꽃다발이 준비되었습니다!',
+    '',
+    '📍 픽업 장소',
+    PICKUP_INFO.place,
+    '',
+    '💳 결제 안내 (선입금 필수)',
+    '원활한 픽업 진행을 위해 꽃다발 픽업 전 선입금 부탁드립니다.',
+    '- 은행: ' + PICKUP_INFO.bank,
+    '- 계좌번호: ' + PICKUP_INFO.account,
+    '- 예금주: ' + PICKUP_INFO.holder,
+    '입금 확인 후 픽업 부탁드립니다.',
+    '',
+    '⏰ 방문 시간 등록 안내 (필수)',
+    "원활한 픽업 준비와 관리를 위해 당근 채팅창 왼쪽 상단에 있는 '약속 잡기' 버튼을 눌러 방문 예정 시간을 등록해 주세요!",
+    '정확한 시간이 아니더라도 대략적인 방문 시간으로 설정해 주시면 됩니다.',
+    '',
+    '🚗 차량으로 방문하시는 경우',
+    '차량 등록이 필요하므로 방문 전 당근 채팅으로 차량번호를 별도로 보내주세요!',
+    '예) ' + PICKUP_INFO.carExample,
+    '',
+    '💐 픽업 방법',
+    '1. 평촌 엘프라우드 118동으로 오셔서 25층 2501호 앞으로 와주세요.',
+    '2. 현관 비밀번호를 입력해 주세요.',
+    '   🔑 ' + PICKUP_INFO.door,
+    '3. 복도 선반 위 물통에 담겨 있는 꽃다발을 가져가 주세요.'
+  ].join('\n');
+}
+function setPickupFeedback(msg, isErr){
+  var fb = $('pickupFeedback');
+  if (!fb) return;
+  fb.textContent = msg || '';
+  fb.classList.toggle('err', !!isErr);
+}
+function setPickupBtnLabel(btn, label){
+  if (!btn) return;
+  var span = btn.querySelector('span');
+  if (span) span.textContent = label;
+}
+function resetPickupGuideState(){
+  pickupDone = false;
+  if (pickupBtnTimer){ clearTimeout(pickupBtnTimer); pickupBtnTimer = 0; }
+  setPickupBtnLabel($('pickupCopyBtn'), '복사하기');
+  setPickupBtnLabel($('pickupSaveBtn'), '캡처 저장하기');
+  setPickupFeedback('');
+}
+function markPickupDone(btn, doneLabel){
+  pickupDone = true;
+  if (pickupBtnTimer){ clearTimeout(pickupBtnTimer); pickupBtnTimer = 0; }
+  var orig = (btn && btn.id === 'pickupCopyBtn') ? '복사하기' : '캡처 저장하기';
+  setPickupBtnLabel($('pickupCopyBtn'), '복사하기');
+  setPickupBtnLabel($('pickupSaveBtn'), '캡처 저장하기');
+  setPickupBtnLabel(btn, doneLabel);
+  pickupBtnTimer = setTimeout(function(){
+    pickupBtnTimer = 0;
+    setPickupBtnLabel(btn, orig);
+  }, 2200);
+}
+function copyViaTextarea(text){
+  return new Promise(function(resolve, reject){
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      try { ta.focus(); } catch(e){}
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch(e){}
+      var ok = !!(document.execCommand && document.execCommand('copy'));
+      document.body.removeChild(ta);
+      if (ok) resolve(); else reject(new Error('copy command failed'));
+    } catch(err){ reject(err); }
+  });
+}
+function onPickupCopy(){
+  var btn = $('pickupCopyBtn');
+  var text = pickupGuideText();
+  function ok(){
+    markPickupDone(btn, '복사했어요');
+    setPickupFeedback('복사했어요! 메모장에 붙여 넣어 두세요.', false);
+  }
+  function fail(){
+    setPickupFeedback('복사가 안 되면 안내를 길게 눌러 직접 복사해 주세요.', true);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(ok, function(){
+      copyViaTextarea(text).then(ok, fail);
+    });
+  } else {
+    copyViaTextarea(text).then(ok, fail);
+  }
+}
+function pickupCanvasFont(weight, size){
+  return weight + ' ' + size + 'px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
+}
+function pickupRoundRect(ctx, x, y, w, h, r){
+  var rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+function pickupWrapLines(ctx, text, maxW){
+  var out = [];
+  String(text).split('\n').forEach(function(para){
+    if (!para){ out.push(''); return; }
+    var words = para.split(' ');
+    var cur = '';
+    words.forEach(function(word){
+      var test = cur ? cur + ' ' + word : word;
+      if (ctx.measureText(test).width <= maxW){ cur = test; return; }
+      if (cur){ out.push(cur); cur = ''; }
+      if (ctx.measureText(word).width <= maxW){ cur = word; return; }
+      var chunk = '';
+      for (var i = 0; i < word.length; i++){
+        var t = chunk + word.charAt(i);
+        if (chunk && ctx.measureText(t).width > maxW){ out.push(chunk); chunk = word.charAt(i); }
+        else chunk = t;
+      }
+      cur = chunk;
+    });
+    out.push(cur);
+  });
+  return out;
+}
+/* 카드 안의 픽업 안내 섹션을 그리고 다음 y를 돌려준다. draw=false면 높이만 잰다. */
+function pickupDrawSections(ctx, x, w, top, draw){
+  var pad = 16, ix = x + pad, iw = w - pad * 2;
+  var y = top;
+  var descSize = 12.8, descWeight = 500, descColor = '#4E5968';
+  var first = true;
+
+  function dividerGap(){
+    if (!first){
+      if (draw){ ctx.fillStyle = '#F2F4F6'; ctx.fillRect(ix, y + 3, iw, 1); }
+      y += 15;
+    }
+    first = false;
+  }
+  function sectionHead(icon, label, tag){
+    dividerGap();
+    ctx.textBaseline = 'top';
+    ctx.font = pickupCanvasFont(800, 14);
+    if (draw){ ctx.fillStyle = '#191F28'; ctx.fillText(icon, ix, y - 1); }
+    var lx = ix + 21;
+    var lf = pickupCanvasFont(800, 14.5);
+    ctx.font = lf;
+    if (draw){ ctx.fillStyle = '#191F28'; ctx.fillText(label, lx, y); }
+    var lw = ctx.measureText(label).width;
+    if (tag){
+      var tf = pickupCanvasFont(700, 11);
+      ctx.font = tf;
+      var tw = ctx.measureText(tag).width + 14;
+      if (draw){
+        ctx.fillStyle = '#FFEFEF';
+        pickupRoundRect(ctx, lx + lw + 7, y - 2, tw, 20, 10);
+        ctx.fill();
+        ctx.fillStyle = '#D92D20';
+        ctx.fillText(tag, lx + lw + 14, y + 2);
+      }
+    }
+    y += 24;
+  }
+  function para(text, color, weight, size){
+    var sz = size || descSize;
+    ctx.font = pickupCanvasFont(weight || descWeight, sz);
+    var lines = pickupWrapLines(ctx, text, iw);
+    var lh = sz * 1.55;
+    if (draw){
+      ctx.fillStyle = color || descColor;
+      ctx.textBaseline = 'top';
+      lines.forEach(function(l, i){ ctx.fillText(l, ix, y + i * lh); });
+    }
+    y += lines.length * lh;
+  }
+
+  /* 픽업 장소 */
+  sectionHead('📍', '픽업 장소');
+  (function(){
+    var f = pickupCanvasFont(800, 15.5);
+    ctx.font = f;
+    var lines = pickupWrapLines(ctx, PICKUP_INFO.place, iw);
+    var lh = 15.5 * 1.45;
+    if (draw){
+      ctx.fillStyle = '#191F28';
+      lines.forEach(function(l, i){ ctx.fillText(l, ix, y + i * lh); });
+    }
+    y += lines.length * lh;
+  })();
+
+  /* 결제 안내 */
+  sectionHead('💳', '결제 안내', '선입금 필수');
+  para('원활한 픽업 진행을 위해 꽃다발 픽업 전 선입금 부탁드립니다.', descColor, 500, descSize);
+  y += 8;
+  (function(){
+    var rows = [
+      ['은행', PICKUP_INFO.bank, false],
+      ['계좌번호', PICKUP_INFO.account, true],
+      ['예금주', PICKUP_INFO.holder, false]
+    ];
+    var boxPad = 11, rowH = 22;
+    var boxH = boxPad * 2 + rows.length * rowH;
+    if (draw){
+      ctx.fillStyle = '#F2F4F6';
+      pickupRoundRect(ctx, ix, y, iw, boxH, 12);
+      ctx.fill();
+      ctx.textBaseline = 'top';
+      rows.forEach(function(r, i){
+        var ry = y + boxPad + i * rowH;
+        ctx.font = pickupCanvasFont(600, 12);
+        ctx.fillStyle = '#6B7684';
+        ctx.fillText(r[0], ix + 13, ry + 1);
+        ctx.font = pickupCanvasFont(r[2] ? 800 : 700, r[2] ? 14.5 : 13);
+        ctx.fillStyle = r[2] ? '#1B64DA' : '#191F28';
+        ctx.fillText(r[1], ix + 76, ry);
+      });
+    }
+    y += boxH + 8;
+  })();
+  para('입금 확인 후 픽업 부탁드립니다.', descColor, 500, descSize);
+
+  /* 방문 시간 등록 */
+  sectionHead('⏰', '방문 시간 등록', '필수');
+  para('원활한 픽업 준비와 관리를 위해 당근 채팅창 왼쪽 상단에 있는 ‘약속 잡기’ 버튼을 눌러 방문 예정 시간을 등록해 주세요!', descColor, 500, descSize);
+  y += 2;
+  para('정확한 시간이 아니더라도 대략적인 방문 시간으로 설정해 주시면 됩니다.', descColor, 500, descSize);
+
+  /* 차량 방문 */
+  sectionHead('🚗', '차량으로 방문하시는 경우');
+  para('차량 등록이 필요하므로 방문 전 당근 채팅으로 차량번호를 별도로 보내주세요!', descColor, 500, descSize);
+  y += 5;
+  (function(){
+    var exText = '예) ' + PICKUP_INFO.carExample;
+    var f = pickupCanvasFont(600, 12);
+    ctx.font = f;
+    var exW = ctx.measureText(exText).width + 18;
+    if (draw){
+      ctx.fillStyle = '#F2F4F6';
+      pickupRoundRect(ctx, ix, y, exW, 25, 8);
+      ctx.fill();
+      ctx.fillStyle = '#6B7684';
+      ctx.textBaseline = 'top';
+      ctx.fillText(exText, ix + 9, y + 4.5);
+    }
+    y += 25;
+  })();
+
+  /* 픽업 방법 */
+  sectionHead('💐', '픽업 방법');
+  (function(){
+    var steps = [
+      { t: '평촌 엘프라우드 118동으로 오셔서 25층 2501호 앞으로 와주세요.' },
+      { t: '현관 비밀번호를 입력해 주세요.', door: true },
+      { t: '복도 선반 위 물통에 담겨 있는 꽃다발을 가져가 주세요.' }
+    ];
+    var sf = pickupCanvasFont(500, descSize);
+    var lh = descSize * 1.55;
+    var textX = ix + 24;
+    steps.forEach(function(st, i){
+      ctx.font = sf;
+      var lines = pickupWrapLines(ctx, st.t, iw - 24);
+      if (draw){
+        ctx.fillStyle = '#E8F3FF';
+        ctx.beginPath();
+        ctx.arc(ix + 9, y + 9.5, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1B64DA';
+        ctx.font = pickupCanvasFont(800, 11.5);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(i + 1), ix + 9, y + 10);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = sf;
+        ctx.fillStyle = '#4E5968';
+        lines.forEach(function(l, j){ ctx.fillText(l, textX, y + j * lh); });
+      }
+      y += lines.length * lh;
+      if (st.door){
+        y += 7;
+        var bf = pickupCanvasFont(800, 16.5);
+        ctx.font = bf;
+        var bt = PICKUP_INFO.door;
+        var bw = ctx.measureText(bt).width + 30;
+        if (draw){
+          ctx.fillStyle = '#3182F6';
+          pickupRoundRect(ctx, textX, y, bw, 34, 12);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textBaseline = 'top';
+          ctx.fillText(bt, textX + 15, y + 6.5);
+        }
+        y += 34;
+      }
+      if (i < steps.length - 1) y += 8;
+    });
+  })();
+  return y + pad;
+}
+/* 픽업 안내를 2배 해상도(780px 폭) PNG 이미지로 그린다 */
+function pickupGuideCanvas(){
+  var S = 2, W = 390, PAD = 20, CW = W - PAD * 2;
+  var HMAX = 1400;
+  var canvas = document.createElement('canvas');
+  canvas.width = W * S;
+  canvas.height = HMAX * S;
+  var ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.scale(S, S);
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, HMAX);
+
+  var y = 24;
+  /* 작은 라벨 */
+  var tagTxt = '픽업 안내';
+  ctx.font = pickupCanvasFont(800, 12);
+  var tagW = ctx.measureText(tagTxt).width + 20;
+  ctx.fillStyle = '#E8F3FF';
+  pickupRoundRect(ctx, PAD, y, tagW, 25, 12.5);
+  ctx.fill();
+  ctx.fillStyle = '#1B64DA';
+  ctx.fillText(tagTxt, PAD + 10, y + 5.5);
+  y += 25 + 10;
+  /* 제목 */
+  ctx.font = pickupCanvasFont(800, 21);
+  var titleLines = pickupWrapLines(ctx, '예약하신 꽃다발이 준비되었습니다!', CW);
+  var titleLH = 29;
+  ctx.fillStyle = '#191F28';
+  titleLines.forEach(function(l, i){ ctx.fillText(l, PAD, y + i * titleLH); });
+  y += titleLines.length * titleLH + 14;
+  /* 주의 박스 */
+  (function(){
+    var wPad = 14, wix = PAD + wPad, wiw = CW - wPad * 2;
+    var wf1 = pickupCanvasFont(800, 14.5);
+    var wf2 = pickupCanvasFont(500, 12.5);
+    ctx.font = wf1;
+    var w1 = pickupWrapLines(ctx, '한 번 닫으면 다시 보기 어려워요', wiw);
+    ctx.font = wf2;
+    var w2 = pickupWrapLines(ctx, '메모해 두거나 복사·캡처 저장해 두세요.', wiw);
+    var wh = wPad + w1.length * 21 + 3 + w2.length * 18 + wPad;
+    ctx.fillStyle = '#FFF6E5';
+    pickupRoundRect(ctx, PAD, y, CW, wh, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#FFD98A';
+    ctx.lineWidth = 1;
+    pickupRoundRect(ctx, PAD + 0.5, y + 0.5, CW - 1, wh - 1, 14);
+    ctx.stroke();
+    ctx.font = wf1;
+    ctx.fillStyle = '#8A4B00';
+    var wy = y + wPad;
+    w1.forEach(function(l){ ctx.fillText(l, wix, wy); wy += 21; });
+    wy += 3;
+    ctx.font = wf2;
+    ctx.fillStyle = '#9A5B00';
+    w2.forEach(function(l){ ctx.fillText(l, wix, wy); wy += 18; });
+    y += wh + 12;
+  })();
+  /* 안내 카드: 먼저 높이를 재고 배경·테두리를 그린 뒤 내용을 그린다 */
+  var cardTop = y;
+  var cardBottom = pickupDrawSections(ctx, PAD, CW, cardTop + 16, false);
+  var cardH = cardBottom - cardTop;
+  ctx.fillStyle = '#FFFFFF';
+  pickupRoundRect(ctx, PAD, cardTop, CW, cardH, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#E5E8EB';
+  ctx.lineWidth = 1;
+  pickupRoundRect(ctx, PAD + 0.5, cardTop + 0.5, CW - 1, cardH - 1, 16);
+  ctx.stroke();
+  pickupDrawSections(ctx, PAD, CW, cardTop + 16, true);
+  y = cardBottom + 14;
+  /* 꼬리말 */
+  ctx.font = pickupCanvasFont(600, 11);
+  ctx.fillStyle = '#98A2AB';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText('후추네 식집사 · 픽업 안내', W / 2, y);
+  ctx.textAlign = 'left';
+  y += 16 + 22;
+  /* 실제 높이로 잘라 낸다 */
+  var finalH = Math.max(1, Math.ceil(y));
+  if (finalH > HMAX) finalH = HMAX;
+  var out = document.createElement('canvas');
+  out.width = W * S;
+  out.height = finalH * S;
+  var octx = out.getContext('2d');
+  if (!octx) return canvas;
+  octx.drawImage(canvas, 0, 0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+function pickupCanvasBlob(canvas){
+  try {
+    var dataUrl = canvas.toDataURL('image/png');
+    var bin = atob(dataUrl.split(',')[1]);
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: 'image/png' });
+  } catch(e){ return null; }
+}
+function pickupSaveFail(){
+  setPickupFeedback('이미지 저장이 안 되면 화면을 직접 캡처해 주세요.', true);
+}
+function pickupSaveOk(mode){
+  var btn = $('pickupSaveBtn');
+  if (mode === 'share'){
+    markPickupDone(btn, '공유했어요');
+    setPickupFeedback('공유 시트로 픽업 안내 이미지를 저장했어요.', false);
+  } else {
+    markPickupDone(btn, '저장했어요');
+    setPickupFeedback('후추네-픽업안내.png 파일로 저장했어요. 사진 앱이나 파일에서 확인해 보세요.', false);
+  }
+}
+function onPickupSave(){
+  var blob = null;
+  try {
+    var imgCanvas = pickupGuideCanvas();
+    if (imgCanvas) blob = pickupCanvasBlob(imgCanvas);
+  } catch(e){ blob = null; }
+  if (!blob){ pickupSaveFail(); return; }
+  var name = PICKUP_INFO.fileName;
+  var file = null;
+  try { file = new File([blob], name, { type: 'image/png' }); } catch(e){ file = null; }
+  var canShare = false;
+  try {
+    canShare = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+  } catch(e){ canShare = false; }
+  function download(){
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ try { URL.revokeObjectURL(url); } catch(e){} }, 5000);
+      pickupSaveOk('download');
+    } catch(e){ pickupSaveFail(); }
+  }
+  if (canShare){
+    var p = null;
+    try { p = navigator.share({ files: [file], title: '후추네 픽업 안내' }); }
+    catch(e){ download(); return; }
+    if (p && p.then){
+      p.then(function(){ pickupSaveOk('share'); }, function(){ download(); });
+    } else {
+      pickupSaveOk('share');
+    }
+  } else {
+    download();
+  }
+}
+/* paid 모드에서 아직 복사·저장하지 않았으면 닫기 전에 한 번 더 확인한다. true면 닫지 않음 */
+function finishLeaveBlocked(){
+  var fs = $('finishSheet');
+  if (!fs || !fs.classList.contains('open') || !fs.classList.contains('paid')) return false;
+  if (pickupDone) return false;
+  return !window.confirm('픽업 안내를 메모하거나 캡처 저장하셨나요?\n닫으면 이 화면을 다시 보기 어려워요.');
 }
 
 function resetOrder(){
@@ -1929,11 +2510,17 @@ $('doneLater').addEventListener('click', function(){
 $('finishReview').addEventListener('click', function(){
   openReview({ fromOrder: true });
 });
-$('finishNew').addEventListener('click', resetOrder);
+$('finishNew').addEventListener('click', function(){
+  if (finishLeaveBlocked()) return;
+  resetOrder();
+});
 $('finishClose').addEventListener('click', function(){
+  if (finishLeaveBlocked()) return;
   resetOrder();
   goHome();
 });
+$('pickupCopyBtn').addEventListener('click', onPickupCopy);
+$('pickupSaveBtn').addEventListener('click', onPickupSave);
 function hasOrderInput(){
   return totalQty() > 0 || !!state.date || !!state.time || !!state.nick.trim() || !!state.memo.trim();
 }
