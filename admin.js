@@ -251,6 +251,31 @@ function searchHaystack(row) {
     .join(' ').toLowerCase();
 }
 
+/* ----- 주문 요청 사항 안의 차량번호 태그 -----
+   주문 페이지는 차량번호(선택)를 요청 사항 맨 앞에 "[차량번호: 12가 3456]" 형식으로 합쳐 보낸다.
+   예) "[차량번호: 12가 3456]\n체리쥬빌레로" → 차량번호 12가 3456, 요청 문구 체리쥬빌레로 */
+const CAR_PLATE_TAG_RE = /\[차량번호:\s*([^\]]+)\]/;
+const CAR_PLATE_MARK = '[차량번호:';
+const CAR_PLATE_COPY_TOAST = '차량번호를 복사했어요. 노크타운 앱에 붙여넣으세요!';
+const CAR_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l1.6-4.2c.3-.8 1-1.3 1.9-1.3h7c.9 0 1.6.5 1.9 1.3L19 11"/><path d="M4 11.5h16v5.5c0 .6-.4 1-1 1H5c-.6 0-1-.4-1-1v-5.5z"/><path d="M7 18v1.5M17 18v1.5"/></svg>';
+
+function parseCarPlate(requestNote) {
+  const raw = requestNote == null ? '' : String(requestNote);
+  const m = raw.match(CAR_PLATE_TAG_RE);
+  const carPlate = m ? String(m[1]).trim() : '';
+  const cleanNote = raw.replace(/\[차량번호:\s*[^\]]+\]/g, '').replace(/^\s+|\s+$/g, '');
+  return { carPlate: carPlate, cleanNote: cleanNote };
+}
+
+/** 요청 문구와 차량번호를 주문 페이지와 같은 형식의 요청 사항 문자열로 합친다. */
+function composeRequestNote(cleanNote, carPlate) {
+  const note = cleanNote == null ? '' : String(cleanNote);
+  const plate = carPlate == null ? '' : String(carPlate).trim();
+  if (!plate) return note;
+  const trimmed = note.replace(/^\s+|\s+$/g, '');
+  return CAR_PLATE_MARK + ' ' + plate + ']' + (trimmed ? '\n' + trimmed : '');
+}
+
 /** KPI: 시트 ‘대시보드’ 탭과 같은 정의 (주어진 행 집합 기준) */
 function computeKpis(rows, todayKst) {
   const k = { total: 0, pending: 0, todayPickup: 0, revenue: 0, cost: 0, margin: 0 };
@@ -1168,6 +1193,8 @@ const AdminCore = {
   formatWon: formatWon,
   escapeHtml: escapeHtml,
   compactText: compactText,
+  parseCarPlate: parseCarPlate,
+  composeRequestNote: composeRequestNote,
   computeKpis: computeKpis,
   filterAndSortOrders: filterAndSortOrders,
   buildStatusList: buildStatusList,
@@ -2049,6 +2076,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const open = app.expandedKey === key;
         const pickup = [r.pickupDate, r.pickupTime].filter(Boolean).join(' ') || '—';
         const maskedNote = '<span class="muted">하루 지난 주문이라 가려 두었어요</span>';
+        const noteParts = parseCarPlate(r.masked ? '' : r.requestNote);
+        const carPlate = noteParts.carPlate;
+        const cleanNote = noteParts.cleanNote;
         return ''
           + '<div class="order" data-key="' + escapeHtml(key) + '">'
           + '  <div class="order-row' + (open ? ' is-open' : '') + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '" data-key="' + escapeHtml(key) + '">'
@@ -2056,7 +2086,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + '    <span class="cell c-no" data-label="주문번호"><b>' + escapeHtml(r.orderNo || '—') + '</b></span>'
           + '    <span class="cell c-status" data-label="상태"><span class="pill ' + statusClassOf(r.status) + '">' + escapeHtml(r.status || '—') + '</span></span>'
           + '    <span class="cell c-items" data-label="주문 항목">' + escapeHtml(r.items || '—') + '</span>'
-          + '    <span class="cell c-name" data-label="받는분">' + escapeHtml(r.recipient || '—') + '</span>'
+          + '    <span class="cell c-name" data-label="받는분">' + escapeHtml(r.recipient || '—')
+          + (carPlate ? '<span class="car-chip' + (open ? ' is-open' : '') + '">' + CAR_ICON_SVG + '차량 ' + escapeHtml(carPlate) + '</span>' : '') + '</span>'
           + '    <span class="cell c-phone" data-label="연락처">' + (r.phoneLast4 ? '끝 4자리 ' + escapeHtml(r.phoneLast4) : '—') + '</span>'
           + '    <span class="cell c-pickup" data-label="픽업 일시">' + escapeHtml(pickup) + '</span>'
           + '    <span class="cell c-amount" data-label="합계"><b>' + escapeHtml(formatWon(r.amount)) + '</b></span>'
@@ -2069,8 +2100,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + '      <div><span class="dl">꽃가방</span><span class="dv">' + escapeHtml(r.flowerBag || '—') + '</span></div>'
           + '      <div><span class="dl">예상 원가</span><span class="dv">' + escapeHtml(formatWon(r.cost)) + '</span></div>'
           + '      <div><span class="dl">예상 마진</span><span class="dv">' + escapeHtml(formatWon(r.margin)) + '</span></div>'
+          + (carPlate
+            ? '      <div class="wide car-plate-box"><span class="dl">차량번호</span><span class="car-plate-line"><b class="car-plate">' + escapeHtml(carPlate) + '</b>'
+              + '<button type="button" class="car-copy-btn" data-action="copy-car-plate" data-plate="' + escapeHtml(carPlate) + '" aria-label="' + escapeHtml('차량번호 ' + carPlate + ' 복사') + '">복사</button></span></div>'
+            : '')
           + '      <div class="wide"><span class="dl">카드 문구</span><span class="dv">' + (r.masked ? maskedNote : escapeHtml(r.cardMessage || '—')) + '</span></div>'
-          + '      <div class="wide"><span class="dl">요청 사항</span><span class="dv">' + (r.masked ? maskedNote : escapeHtml(r.requestNote || '—')) + '</span></div>'
+          + '      <div class="wide"><span class="dl">요청 사항</span><span class="dv">' + (r.masked ? maskedNote : escapeHtml(cleanNote || '—')) + '</span></div>'
           + (r.isTest ? '      <div class="wide"><span class="tag-test">테스트·검증 표시가 있는 행</span></div>' : '')
           + '    </div>'
           + '  </div>'
@@ -2115,6 +2150,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function makeOrderEditDraft(row) {
+      /* 요청 사항 원문 안의 [차량번호: …] 태그는 분리해 두고, 저장할 때 맨 앞에 그대로 다시 붙인다.
+         (수정 시트에서 요청 문구만 고쳐 저장해도 차량번호 태그가 사라지지 않게) */
+      const noteParts = row.masked ? { carPlate: '', cleanNote: '' } : parseCarPlate(row.requestNote);
       return {
         orderNo: String(row.orderNo || ''),
         masked: !!row.masked,
@@ -2123,7 +2161,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         pickupTime: normalizeTimeForInput(row.pickupTime),
         recipient: row.masked ? '' : String(row.recipient || ''),
         cardMessage: row.masked ? '' : String(row.cardMessage || ''),
-        requestNote: row.masked ? '' : String(row.requestNote || ''),
+        requestNote: noteParts.cleanNote,
+        carPlate: noteParts.carPlate,
+        hasCarPlate: !!noteParts.carPlate,
         qty: quantitiesFromRow(row),
         step: 'form',           // 'form' | 'confirm-delete' | 'request'
         requestKind: '',        // 'edit' | 'delete'
@@ -2245,6 +2285,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + '<input id="oe-card-message" type="text" value="' + escapeHtml(d.cardMessage) + '" placeholder="카드 문구 없음" autocomplete="off"></label>');
         parts.push('<label class="oe-field"><span class="oe-label">요청 사항</span>'
           + '<input id="oe-request-note" type="text" value="' + escapeHtml(d.requestNote) + '" placeholder="요청 사항 없음" autocomplete="off"></label>');
+        if (d.hasCarPlate) {
+          parts.push('<label class="oe-field"><span class="oe-label">차량번호 (선택)</span>'
+            + '<input id="oe-car-plate" type="text" maxlength="20" value="' + escapeHtml(d.carPlate) + '" placeholder="차량번호 없음" autocomplete="off"></label>');
+          parts.push('<p class="oe-note">차량번호는 저장할 때 요청 사항 맨 앞 [차량번호: …] 로 함께 저장돼요.</p>');
+        }
       }
 
       parts.push('<div class="oe-total"><span>합계 금액</span><b id="oe-total-amount">' + escapeHtml(formatWon(t.amount)) + '</b></div>');
@@ -2292,6 +2337,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       on('oe-recipient', 'input', function (v) { d.recipient = v; });
       on('oe-card-message', 'input', function (v) { d.cardMessage = v; });
       on('oe-request-note', 'input', function (v) { d.requestNote = v; });
+      on('oe-car-plate', 'input', function (v) { d.carPlate = v; });
     }
 
     function syncOrderEditDraftFromDom() {
@@ -2305,6 +2351,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         setIf('oe-recipient', 'recipient');
         setIf('oe-card-message', 'cardMessage');
         setIf('oe-request-note', 'requestNote');
+        setIf('oe-car-plate', 'carPlate');
       }
     }
 
@@ -2318,7 +2365,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (!d.masked) {
         edit.recipient = String(d.recipient || '').trim();
         edit.cardMessage = String(d.cardMessage || '');
-        edit.requestNote = String(d.requestNote || '');
+        edit.requestNote = d.hasCarPlate ? composeRequestNote(d.requestNote, d.carPlate) : String(d.requestNote || '');
       } else {
         if (String(d.recipient || '').trim()) edit.recipient = String(d.recipient).trim();
         if (String(d.cardMessage || '').trim()) edit.cardMessage = String(d.cardMessage);
@@ -3095,7 +3142,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
 
       const body = $('orders-body');
-      body.addEventListener('click', function (ev) {
+      body.addEventListener('click', async function (ev) {
+        const copyCarBtn = ev.target.closest ? ev.target.closest('[data-action="copy-car-plate"]') : null;
+        if (copyCarBtn) {
+          const plate = copyCarBtn.getAttribute('data-plate') || '';
+          if (!plate) return;
+          const ok = await copyText(plate);
+          showToast(ok ? CAR_PLATE_COPY_TOAST : '차량번호를 직접 복사해 주세요: ' + plate);
+          return;
+        }
         const editBtn = ev.target.closest ? ev.target.closest('[data-action="edit-order"]') : null;
         if (editBtn) { openOrderEdit(editBtn.getAttribute('data-key')); return; }
         const rowEl = ev.target.closest ? ev.target.closest('.order-row') : null;
