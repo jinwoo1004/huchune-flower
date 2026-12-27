@@ -269,7 +269,17 @@ function searchHaystack(row) {
 const CAR_PLATE_TAG_RE = /\[차량번호:\s*([^\]]+)\]/;
 const CAR_PLATE_MARK = '[차량번호:';
 const CAR_PLATE_COPY_TOAST = '차량번호를 복사했어요. 노크타운 앱에 붙여넣으세요!';
+const CAR_CHIP_COPY_TOAST = '복사되었습니다';
 const CAR_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l1.6-4.2c.3-.8 1-1.3 1.9-1.3h7c.9 0 1.6.5 1.9 1.3L19 11"/><path d="M4 11.5h16v5.5c0 .6-.4 1-1 1H5c-.6 0-1-.4-1-1v-5.5z"/><path d="M7 18v1.5M17 18v1.5"/></svg>';
+const CAR_COPY_SVG = '<svg class="car-chip-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H16"/></svg>';
+
+/** 주문 목록 카드의 차량번호 배지(버튼) — 탭하면 차량번호 값만 클립보드에 복사한다. */
+function carChipHtml(carPlate, open) {
+  const plate = carPlate == null ? '' : String(carPlate).trim();
+  if (!plate) return '';
+  return '<button type="button" class="car-chip' + (open ? ' is-open' : '') + '" data-action="copy-car-chip" data-plate="' + escapeHtml(plate) + '" aria-label="' + escapeHtml('차량번호 ' + plate + ' 복사') + '">'
+    + CAR_ICON_SVG + '차량 ' + escapeHtml(plate) + CAR_COPY_SVG + '</button>';
+}
 
 function parseCarPlate(requestNote) {
   const raw = requestNote == null ? '' : String(requestNote);
@@ -1298,6 +1308,8 @@ const AdminCore = {
   compactText: compactText,
   parseCarPlate: parseCarPlate,
   composeRequestNote: composeRequestNote,
+  carChipHtml: carChipHtml,
+  CAR_CHIP_COPY_TOAST: CAR_CHIP_COPY_TOAST,
   computeKpis: computeKpis,
   filterAndSortOrders: filterAndSortOrders,
   buildStatusList: buildStatusList,
@@ -1577,6 +1589,131 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', maybeAutoRefresh);
     window.addEventListener('focus', maybeAutoRefresh);
     window.addEventListener('pageshow', function (ev) { if (ev && ev.persisted) maybeAutoRefresh(); });
+
+    /* ----- 커스텀 당겨서 새로고침 (요약·주문 탭) -----
+       앱 셸(html·body 스크롤 잠금, .main만 스크롤) 구조는 그대로 두고,
+       .main이 맨 위(scrollTop 0)일 때 아래로 당긴 세로 제스처에만 반응한다. */
+    const PTR_THRESHOLD = 64;    /* 이만큼(px) 당기면 손을 뗄 때 새로고침 */
+    const PTR_MAX = 96;          /* 인디케이터 최대 높이 */
+    const PTR_RESIST = 0.55;     /* 손가락 이동 거리 대비 늘어나는 높이 비율 */
+    const PTR_LOADING_H = 56;    /* 새로고침 중 유지하는 높이 */
+    const PTR_IDLE_LABEL = '당겨서 새로고침';
+    const PTR_READY_LABEL = '놓아서 새로고침';
+    const PTR_LOADING_LABEL = '새로고침 중…';
+    const ptrState = { tracking: false, pulling: false, startX: 0, startY: 0, h: 0, busy: false };
+    let ptrAnimTimer = null;
+
+    function ptrMain() { return document.querySelector('.main'); }
+
+    function ptrAnimateCollapse(box) {
+      box.classList.add('is-animating');
+      box.style.height = '0px';
+      box.style.setProperty('--ptr-deg', '0deg');
+      box.classList.remove('is-ready', 'is-loading');
+      clearTimeout(ptrAnimTimer);
+      ptrAnimTimer = setTimeout(function () { box.classList.remove('is-animating'); }, 320);
+    }
+
+    function ptrReset(animate) {
+      const box = $('ptr-indicator');
+      const label = $('ptr-label');
+      ptrState.tracking = false; ptrState.pulling = false; ptrState.h = 0;
+      if (label) label.textContent = PTR_IDLE_LABEL;
+      if (!box) return;
+      if (animate) { ptrAnimateCollapse(box); return; }
+      box.classList.remove('is-animating', 'is-ready', 'is-loading');
+      box.style.height = '0px';
+      box.style.setProperty('--ptr-deg', '0deg');
+    }
+
+    /* 모달·시트·구매내역 페이지가 열려 있거나 이미 새로고침 중이면 반응하지 않는다 */
+    function ptrBlocked() {
+      const dash = $('view-dashboard');
+      if (!dash || dash.hidden) return true;
+      if (!app.codeHash) return true;
+      if (ptrState.busy) return true;
+      if (orderEdit.open || productSheet.open) return true;
+      if (document.body.classList.contains('pp-open')) return true;
+      if (document.querySelector('.sheet-backdrop:not([hidden]), .bottom-sheet:not([hidden]), .pp-overlay:not([hidden])')) return true;
+      const btn = $('refresh-btn');
+      if (btn && btn.disabled) return true;
+      return false;
+    }
+
+    function ptrStart(ev) {
+      if (ptrBlocked()) return;
+      if (!ev.touches || ev.touches.length !== 1) return;
+      const main = ptrMain();
+      if (!main || main.scrollTop > 0) return;
+      ptrState.tracking = true;
+      ptrState.pulling = false;
+      ptrState.startX = ev.touches[0].clientX;
+      ptrState.startY = ev.touches[0].clientY;
+    }
+
+    function ptrMove(ev) {
+      if (!ptrState.tracking || !ev.touches || ev.touches.length !== 1) return;
+      const main = ptrMain();
+      if (!main || main.scrollTop > 0) { if (ptrState.pulling) ptrReset(true); else ptrState.tracking = false; return; }
+      const dx = ev.touches[0].clientX - ptrState.startX;
+      const dy = ev.touches[0].clientY - ptrState.startY;
+      if (!ptrState.pulling) {
+        if (dy <= 0) { ptrState.tracking = false; return; }                 /* 위로 스크롤 → 기본 스크롤에 맡김 */
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 6) { ptrState.tracking = false; return; } /* 가로 스와이프 */
+        if (dy < 6) return;                                                 /* 탭 흔들림 무시 */
+        ptrState.pulling = true;
+        const box = $('ptr-indicator');
+        if (box) { box.classList.remove('is-animating'); clearTimeout(ptrAnimTimer); }
+      }
+      if (ev.cancelable) ev.preventDefault();
+      const h = Math.min(PTR_MAX, dy * PTR_RESIST);
+      ptrState.h = h;
+      const box = $('ptr-indicator');
+      const ready = h >= PTR_THRESHOLD;
+      if (box) {
+        box.style.height = Math.round(h) + 'px';
+        box.style.setProperty('--ptr-deg', Math.round(Math.min(1, h / PTR_THRESHOLD) * 180) + 'deg');
+        box.classList.toggle('is-ready', ready);
+      }
+      const label = $('ptr-label');
+      if (label) label.textContent = ready ? PTR_READY_LABEL : PTR_IDLE_LABEL;
+    }
+
+    function ptrCancel() {
+      if (!ptrState.tracking) return;
+      ptrState.tracking = false;
+      if (ptrState.pulling) ptrReset(true);
+    }
+
+    async function ptrEnd() {
+      if (!ptrState.tracking) return;
+      ptrState.tracking = false;
+      if (!ptrState.pulling) return;
+      ptrState.pulling = false;
+      if (ptrState.h < PTR_THRESHOLD) { ptrReset(true); return; }
+      const box = $('ptr-indicator');
+      const label = $('ptr-label');
+      ptrState.busy = true;
+      if (box) {
+        box.classList.add('is-animating', 'is-loading');
+        box.classList.remove('is-ready');
+        box.style.height = PTR_LOADING_H + 'px';
+        box.style.setProperty('--ptr-deg', '0deg');
+      }
+      if (label) label.textContent = PTR_LOADING_LABEL;
+      try { await handleRefresh(); } catch (e) { /* 실패 토스트·배너는 handleRefresh가 띄운다 */ }
+      ptrState.busy = false;
+      ptrReset(true);
+    }
+
+    function bindPullToRefresh() {
+      const main = ptrMain();
+      if (!main) return;
+      main.addEventListener('touchstart', ptrStart, { passive: true });
+      main.addEventListener('touchmove', ptrMove, { passive: false });
+      main.addEventListener('touchend', ptrEnd, { passive: true });
+      main.addEventListener('touchcancel', ptrCancel, { passive: true });
+    }
 
     /* ---------- 대시보드 그리기 ---------- */
     function rowKey(r, index) {
@@ -2229,7 +2366,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + '    <span class="cell c-status" data-label="상태"><span class="pill ' + statusClassOf(r.status) + '">' + escapeHtml(r.status || '—') + '</span></span>'
           + '    <span class="cell c-items" data-label="주문 항목">' + escapeHtml(r.items || '—') + '</span>'
           + '    <span class="cell c-name" data-label="받는분">' + escapeHtml(r.recipient || '—')
-          + (carPlate ? '<span class="car-chip' + (open ? ' is-open' : '') + '">' + CAR_ICON_SVG + '차량 ' + escapeHtml(carPlate) + '</span>' : '') + '</span>'
+          + (carPlate ? carChipHtml(carPlate, open) : '') + '</span>'
           + '    <span class="cell c-phone" data-label="연락처">' + (r.phoneLast4 ? '끝 4자리 ' + escapeHtml(r.phoneLast4) : '—') + '</span>'
           + '    <span class="cell c-pickup" data-label="픽업 일시">' + escapeHtml(pickup) + '</span>'
           + '    <span class="cell c-amount" data-label="합계"><b>' + escapeHtml(formatWon(r.amount)) + '</b></span>'
@@ -3719,6 +3856,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
       const body = $('orders-body');
       body.addEventListener('click', async function (ev) {
+        /* 차량번호 배지: 누르면 차량번호 값만 복사하고 끝낸다(주문 행 열기·수정 시트 열지 않음). */
+        const copyChip = ev.target.closest ? ev.target.closest('[data-action="copy-car-chip"]') : null;
+        if (copyChip) {
+          ev.stopPropagation();
+          const plate = copyChip.getAttribute('data-plate') || '';
+          if (!plate) return;
+          const ok = await copyText(plate);
+          showToast(ok ? CAR_CHIP_COPY_TOAST : '차량번호를 직접 복사해 주세요: ' + plate);
+          return;
+        }
         const copyCarBtn = ev.target.closest ? ev.target.closest('[data-action="copy-car-plate"]') : null;
         if (copyCarBtn) {
           const plate = copyCarBtn.getAttribute('data-plate') || '';
@@ -3734,7 +3881,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
       body.addEventListener('keydown', function (ev) {
         if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
-        if (ev.target && ev.target.closest && ev.target.closest('[data-action="edit-order"]')) return;
+        if (ev.target && ev.target.closest && ev.target.closest('[data-action="edit-order"],[data-action="copy-car-chip"]')) return;
         const rowEl = ev.target.closest ? ev.target.closest('.order-row') : null;
         if (rowEl) { ev.preventDefault(); toggleRow(rowEl); }
       });
@@ -3798,6 +3945,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (ev.key === 'Escape' && orderEdit.open) { ev.preventDefault(); closeOrderEdit(); }
       });
 
+      bindPullToRefresh();
       boot();
     }
 
@@ -3829,6 +3977,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       showToast: showToast,
       handleLeave: handleLeave,
       handleRefresh: handleRefresh,
+      ptrState: ptrState,
+      PTR_THRESHOLD: PTR_THRESHOLD,
       handlePhotoFiles: handlePhotoFiles,
       openWithHash: openWithHash,
       openPurchasePage: openPurchasePage,
