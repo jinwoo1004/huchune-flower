@@ -380,6 +380,34 @@
   .home-bar .cta.secondary{margin-top:8px;height:52px;background:var(--accent-weak);color:var(--accent-deep);font-size:16px}
   .home-bar .cta.secondary:active{background:#D5E6FF}
 
+  /* 홈 화면: 토스 앱이 없어도 은행 앱으로 이체하는 안내 카드 */
+  .pay-guide{background:var(--accent-weak);border-radius:20px;padding:18px 16px 16px;margin:0 0 28px;min-width:0}
+  .pay-guide-badge{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:99px;background:#fff;color:var(--accent-deep);font-size:11.5px;font-weight:800;letter-spacing:-.1px}
+  .pay-guide-title{margin:10px 0 0;font-size:20px;font-weight:800;line-height:1.3;letter-spacing:-.55px;color:var(--ink)}
+  .pay-guide-desc{margin:6px 0 0;font-size:14px;font-weight:500;line-height:1.55;letter-spacing:-.25px;color:#4E5968}
+  .pay-steps{display:flex;flex-direction:column;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+  .pay-steps li{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:600;line-height:1.4;letter-spacing:-.2px;color:var(--ink)}
+  .pay-steps .n{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:#fff;color:var(--accent);font-size:11.5px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+  .pay-steps b{font-weight:800;color:var(--accent-deep)}
+  .pay-acct{display:flex;align-items:center;gap:10px;margin:14px 0 0;padding:12px 12px 12px 14px;border-radius:14px;background:#fff}
+  .pay-acct-info{flex:1;min-width:0}
+  .pay-acct-bank{display:block;font-size:12.5px;font-weight:600;letter-spacing:-.15px;color:var(--sub)}
+  .pay-acct-num{display:block;margin-top:2px;font-size:17px;font-weight:800;letter-spacing:-.2px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pay-copy-btn{
+    flex:0 0 auto;height:36px;padding:0 14px;border:none;border-radius:10px;background:var(--accent);color:#fff;
+    font-family:inherit;font-size:13.5px;font-weight:700;letter-spacing:-.2px;white-space:nowrap;cursor:pointer;
+    transition:background .15s,transform .1s;
+  }
+  .pay-copy-btn:active{background:var(--accent-deep);transform:scale(.96)}
+  .pay-copy-btn.is-copied{background:var(--accent-deep)}
+  .pay-guide-ok{margin:11px 0 0;font-size:13px;font-weight:700;line-height:1.5;letter-spacing:-.2px;color:var(--accent-deep)}
+  .pay-guide-note{margin:3px 0 0;font-size:12.5px;font-weight:500;line-height:1.5;letter-spacing:-.2px;color:var(--sub)}
+  .pay-guide-contact{
+    display:flex;align-items:center;justify-content:center;margin:12px 0 0;padding:11px 12px;
+    border-radius:12px;background:#fff;color:var(--accent-deep);font-size:14.5px;font-weight:800;
+    letter-spacing:-.25px;line-height:1.35;text-align:center;
+  }
+
   /* 후기 작성 화면 (전체 화면) */
   .review-overlay{position:fixed;inset:0;z-index:40;background:#fff;display:none;overflow-y:auto;overscroll-behavior:contain}
   .review-overlay.open{display:block;animation:doneIn .28s cubic-bezier(.22,.8,.3,1) both}
@@ -642,6 +670,26 @@
       <span class="home-brand">후추네 식집사</span>
       <p class="home-intro">계절 꽃으로 만드는 꽃다발 가게</p>
     </header>
+    <section class="pay-guide" aria-labelledby="homePayGuideTitle">
+      <span class="pay-guide-badge">송금 안내</span>
+      <h2 class="pay-guide-title" id="homePayGuideTitle">토스 앱이 없어도 괜찮아요</h2>
+      <p class="pay-guide-desc">주문을 마치면 토스 송금 화면이 열리지만, 토스 앱을 쓰지 않으셔도 평소 쓰시는 은행 앱으로 편하게 이체하실 수 있어요.</p>
+      <ol class="pay-steps" aria-label="은행 앱 이체 순서">
+        <li><span class="n" aria-hidden="true">1</span><span>주문하기 완료</span></li>
+        <li><span class="n" aria-hidden="true">2</span><span>쓰시는 은행 앱에서 아래 계좌로 이체</span></li>
+        <li><span class="n" aria-hidden="true">3</span><span>완료 화면의 <b>‘송금했어요’</b> 누르기</span></li>
+      </ol>
+      <div class="pay-acct">
+        <div class="pay-acct-info">
+          <span class="pay-acct-bank">신한은행 · 예금주 이예지</span>
+          <strong class="pay-acct-num">110-5396-70324</strong>
+        </div>
+        <button type="button" class="pay-copy-btn" id="homeAcctCopy" aria-live="polite" aria-label="계좌번호 110-5396-70324 복사">복사</button>
+      </div>
+      <p class="pay-guide-ok">은행 앱으로 이체하셨다면 상관없어요. 완료 화면에서 ‘송금했어요’만 누르시면 돼요.</p>
+      <p class="pay-guide-note">이체 후 ‘송금했어요’ 버튼을 눌러 주셔야 주문이 확인돼요.</p>
+      <p class="pay-guide-contact">당근 App으로 문의해주세요!🥕</p>
+    </section>
     <section aria-labelledby="homeRevTitle">
       <div class="home-sec-head">
         <div class="home-sec-left">
@@ -3011,6 +3059,35 @@ $('reviewMore').addEventListener('click', function(){
   reviewShowAll = true;
   renderHomeReviews();
 });
+
+/* 홈 화면 송금 안내: 계좌번호 원탭 복사 (실패 시 구형 브라우저용 textarea 복사로 대체) */
+(function initHomeAcctCopy(){
+  var btn = $('homeAcctCopy');
+  if (!btn) return;
+  var resetTimer = 0;
+  function showLabel(label, copied){
+    btn.textContent = label;
+    btn.classList.toggle('is-copied', !!copied);
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = setTimeout(function(){
+      btn.textContent = '복사';
+      btn.classList.remove('is-copied');
+      resetTimer = 0;
+    }, 2000);
+  }
+  function ok(){ showLabel('복사됨', true); }
+  function fail(){ showLabel('복사 실패', false); }
+  btn.addEventListener('click', function(){
+    var text = String(BANK_INFO.accountNo || '');
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(ok, function(){
+        copyViaTextarea(text).then(ok, fail);
+      });
+    } else {
+      copyViaTextarea(text).then(ok, fail);
+    }
+  });
+})();
 
 (function init(){
   var anyQtyKey = false;
