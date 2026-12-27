@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#191f28">
+<meta name="theme-color" content="#ffffff">
 <title>후추네 꽃다발 관리자</title>
 <link rel="manifest" href="admin-manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/admin-apple-touch-icon.png">
@@ -39,6 +39,15 @@
     /* 입금완료 배지: 진한 초록(흰 글씨) */
     --paid-bg:#146C43;
     --paid-ink:#FFFFFF;
+    /* 상단 안전 여백 — iOS는 아래 @supports에서 '상태바 + 블러 영역'만큼 더 확보한다 */
+    --safe-top:0px;
+    --safe-top:env(safe-area-inset-top, 0px);
+  }
+  /* iOS 26 Safari·인앱 브라우저는 viewport-fit=cover 페이지의 맨 위(상태바·유리 바 아래 약 45px)를
+     흐린 블러(스크롤 엣지)로 덮는다. env(safe-area-inset-top)이 0으로 오는 사파리·인앱에서도
+     '후추네 관리자' 줄이 블러 영역을 벗어나도록 iOS에서만 최소 50px(안전 영역 + 8px)을 확보한다. */
+  @supports (-webkit-touch-callout: none){
+    :root{--safe-top:max(calc(env(safe-area-inset-top, 0px) + 8px), 50px)}
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
@@ -95,7 +104,7 @@
   /* ===== 대시보드 상단 ===== */
   .topbar{
     flex:0 0 auto;position:relative;z-index:10;background:#fff;
-    padding-top:env(safe-area-inset-top);
+    padding-top:var(--safe-top);
   }
   .topbar-inner{
     max-width:1040px;margin:0 auto;padding:10px 20px;
@@ -123,6 +132,18 @@
     flex:1 1 auto;min-height:0;width:100%;max-width:1040px;margin:0 auto;padding:16px 20px 28px;
     overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   }
+
+  /* ===== 커스텀 당겨서 새로고침 (요약·주문 탭, .main이 맨 위 scrollTop 0일 때만) ===== */
+  .ptr{
+    height:0;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;
+    margin:0 0 0;color:var(--sub);pointer-events:none;
+  }
+  .ptr.is-animating{transition:height .26s cubic-bezier(.22,.8,.3,1)}
+  .ptr-in{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;font-size:13px;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
+  .ptr-ico{width:18px;height:18px;flex:0 0 auto;display:block;transform:rotate(var(--ptr-deg, 0deg))}
+  .ptr.is-ready .ptr-ico{color:var(--accent);transform:rotate(180deg)}
+  .ptr.is-loading .ptr-ico{color:var(--accent);animation:refreshSpin .7s linear infinite}
+  .ptr.is-loading .ptr-label{color:var(--accent-deep)}
 
   /* 탭 — 상단 고정, 폭 가득 밑줄형 세그먼트 (탭 = 한 페이지) */
   .tabs{max-width:1040px;margin:0 auto;padding:0 20px;display:flex;border-bottom:1px solid var(--line-strong)}
@@ -351,10 +372,15 @@
   }
   .car-copy-btn:hover{background:var(--accent-deep)}
   .car-copy-btn:active{background:var(--accent-deep);transform:scale(.97)}
+  /* 차량번호 뱃지 = 버튼: 누르면 차량번호만 클립보드로 복사(토스트 '복사되었습니다') */
   .car-chip{display:none;align-items:center;gap:3px;margin-top:3px;align-self:flex-start;
-    background:var(--accent-weak);color:var(--accent-deep);font-size:12px;font-weight:700;letter-spacing:-.1px;
-    padding:2px 8px 2px 5px;border-radius:99px;white-space:nowrap;line-height:1.35}
+    border:none;background:var(--accent-weak);color:var(--accent-deep);font-family:inherit;
+    font-size:12px;font-weight:700;letter-spacing:-.1px;
+    padding:2px 8px 2px 5px;border-radius:99px;white-space:nowrap;line-height:1.35;cursor:pointer;
+    transition:background .15s,transform .1s}
   .car-chip svg{width:13px;height:13px;display:block;flex:0 0 auto}
+  .car-chip .car-chip-copy{width:12px;height:12px;margin-left:1px;opacity:.75}
+  .car-chip:active{background:#D5E6FF;transform:scale(.94)}
 
   .empty{padding:56px 20px;text-align:center;color:var(--sub)}
   .empty .empty-title{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-0.2px}
@@ -614,7 +640,7 @@
   .pp-in{width:100%;max-width:520px;margin:0 auto;min-height:100%;min-height:100dvh;display:flex;flex-direction:column}
   .pp-top{
     position:sticky;top:0;z-index:2;display:flex;align-items:center;
-    height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;
+    height:calc(52px + var(--safe-top));padding:var(--safe-top) 12px 0;
     background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
   }
   .pp-back{
@@ -821,7 +847,14 @@
     </nav>
   </header>
 
-  <main class="main">
+  <main class="main" id="main-scroll">
+    <!-- 커스텀 당겨서 새로고침 인디케이터 (맨 위에서 아래로 당길 때만 펼쳐진다) -->
+    <div id="ptr-indicator" class="ptr" aria-hidden="true">
+      <div class="ptr-in">
+        <svg class="ptr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4.5v4.5h-4.5"/></svg>
+        <span id="ptr-label" class="ptr-label">당겨서 새로고침</span>
+      </div>
+    </div>
 
     <div id="error-banner" class="banner banner-error" role="alert" hidden></div>
     <div id="stale-banner" class="banner banner-warn" hidden></div>
