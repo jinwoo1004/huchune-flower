@@ -199,6 +199,60 @@
   .summary-meta b{font-weight:700;color:var(--ink)}
   .summary-meta .dot{color:var(--disabled);margin:0 6px}
 
+  /* ===== 요약 기간 선택 바 (기간별 검색) — 토스 스타일 칩 + 직접 선택 ===== */
+  .period-bar{margin:0 0 12px;min-width:0;max-width:100%}
+  .period-chips{
+    display:flex;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 2px 4px;margin:0 -2px;
+    max-width:100%;min-width:0;touch-action:pan-x pan-y;
+  }
+  .period-chips::-webkit-scrollbar{display:none}
+  .period-chip{
+    flex:0 0 auto;border:none;border-radius:99px;height:36px;padding:0 14px;
+    background:var(--fill);color:var(--text-mid);font-size:13.5px;font-weight:700;
+    letter-spacing:-.2px;white-space:nowrap;cursor:pointer;line-height:1;
+    transition:background .15s,color .15s,transform .1s;
+  }
+  .period-chip:active{transform:scale(.97)}
+  .period-chip:hover{color:var(--ink)}
+  .period-chip.is-active{background:var(--accent);color:#fff}
+  .period-chip.is-active:hover{color:#fff}
+  .period-chip.is-open:not(.is-active){background:var(--accent-weak);color:var(--accent-deep)}
+  .period-chip-custom{display:inline-flex;align-items:center;gap:5px}
+  .period-chip-custom::after{
+    content:"";width:6px;height:6px;margin-top:-2px;flex:0 0 auto;
+    border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+    transform:rotate(45deg);transition:transform .18s;
+  }
+  .period-chip-custom[aria-expanded="true"]::after{transform:translateY(2px) rotate(-135deg)}
+  .period-range{
+    margin:6px 2px 0;font-size:13px;font-weight:700;color:var(--ink);letter-spacing:-.2px;
+    display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;min-width:0;
+  }
+  .period-range-name{color:var(--accent-deep)}
+  .period-range-dates{color:var(--sub);font-weight:600;font-variant-numeric:tabular-nums}
+  .period-basis{margin:2px 2px 0;font-size:11.5px;color:var(--hint);letter-spacing:-.1px;line-height:1.45}
+  .period-custom{
+    margin-top:8px;background:var(--fill);border-radius:16px;padding:12px;min-width:0;
+    animation:periodOpen .22s cubic-bezier(.22,.8,.3,1) both;
+  }
+  @keyframes periodOpen{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .period-dates{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:6px;min-width:0}
+  .period-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .period-field-label{font-size:11.5px;font-weight:700;color:var(--sub);letter-spacing:-.1px;padding-left:2px}
+  .period-field .pf-date-wrap{height:46px;border-radius:13px;background:#fff;min-width:0}
+  .period-field .pf-date-display{font-size:13.5px;padding:0 30px 0 11px;letter-spacing:-.2px}
+  .period-field .pf-date-ico{right:9px;width:16px;height:16px;margin-top:-8px}
+  .period-tilde{display:flex;align-items:flex-end;height:46px;color:var(--hint);font-weight:700;font-size:14px;padding-bottom:13px}
+  .period-hint{margin:8px 2px 0;font-size:12px;font-weight:600;color:var(--warn-ink);letter-spacing:-.1px;line-height:1.45}
+  .period-hint.is-info{color:var(--sub)}
+  .period-actions{display:flex;gap:6px;margin-top:10px}
+  .period-actions .btn{flex:1 1 0;height:42px;font-size:14px;border-radius:12px;min-width:0;padding:0 10px}
+  .period-apply{background:var(--accent);color:#fff}
+  .period-apply:hover{background:var(--accent-deep)}
+  .period-reset{background:#fff;color:var(--text-mid)}
+  .period-reset:hover{background:var(--line-strong)}
+
   /* ===== 카드 ===== */
   .card{background:var(--fill);border-radius:16px;padding:14px 16px 12px;min-width:0}
   .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 12px;flex-wrap:wrap}
@@ -774,6 +828,17 @@
     .kpi-note{font-size:11.5px}
     .delta{height:18px;padding:0 6px;font-size:11px}
     .summary-meta{margin:8px 2px 0;font-size:12px}
+    .period-bar{margin-bottom:10px}
+    .period-chips{gap:5px}
+    .period-chip{height:34px;padding:0 10px;font-size:13px;letter-spacing:-.3px}
+    .period-range{font-size:12.5px}
+    .period-basis{font-size:11px}
+    .period-custom{padding:10px;border-radius:14px}
+    .period-field .pf-date-wrap{height:44px}
+    .period-field .pf-date-display{font-size:13px;padding:0 28px 0 10px}
+    .period-field .pf-date-ico{right:8px;width:15px;height:15px;margin-top:-7.5px}
+    .period-tilde{height:44px;padding-bottom:12px;font-size:13px}
+    .period-actions .btn{height:40px;font-size:13.5px}
     .chart-card{padding-top:12px;margin:12px 0 10px}
     .chart-card .card-head{flex-wrap:nowrap;gap:8px;align-items:flex-start}
     .chart-card .card-title{font-size:17px}
@@ -867,9 +932,48 @@
         <p id="today-line" class="page-sub"></p>
       </div>
 
+      <section class="period-bar" aria-label="조회 기간">
+        <div class="period-chips" role="group" aria-label="기간 빠른 선택">
+          <button type="button" class="period-chip is-active" data-period="all" aria-pressed="true">전체</button>
+          <button type="button" class="period-chip" data-period="today" aria-pressed="false">오늘</button>
+          <button type="button" class="period-chip" data-period="7d" aria-pressed="false">최근 7일</button>
+          <button type="button" class="period-chip" data-period="month" aria-pressed="false">이번 달</button>
+          <button type="button" class="period-chip" data-period="prevmonth" aria-pressed="false">지난 달</button>
+          <button type="button" class="period-chip period-chip-custom" data-period="custom" aria-pressed="false" aria-expanded="false" aria-controls="period-custom">직접 선택</button>
+        </div>
+        <p class="period-range" id="period-range" aria-live="polite"><span class="period-range-name">전체</span><span class="period-range-dates">모든 주문·사입</span></p>
+        <p class="period-basis" id="period-basis">기준일: 주문일시(접수일) · 사입 구매일 (한국시간)</p>
+        <div class="period-custom" id="period-custom" hidden>
+          <div class="period-dates">
+            <label class="period-field">
+              <span class="period-field-label">시작일</span>
+              <span class="pf-date-wrap">
+                <span class="pf-date-display is-empty" id="period-from-display">날짜 선택</span>
+                <svg class="pf-date-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
+                <input id="period-from" name="period-from" class="pf-date-native" type="date" aria-label="시작일">
+              </span>
+            </label>
+            <span class="period-tilde" aria-hidden="true">~</span>
+            <label class="period-field">
+              <span class="period-field-label">종료일</span>
+              <span class="pf-date-wrap">
+                <span class="pf-date-display is-empty" id="period-to-display">날짜 선택</span>
+                <svg class="pf-date-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
+                <input id="period-to" name="period-to" class="pf-date-native" type="date" aria-label="종료일">
+              </span>
+            </label>
+          </div>
+          <p class="period-hint" id="period-hint" hidden></p>
+          <div class="period-actions">
+            <button type="button" class="btn period-apply" id="period-apply">적용</button>
+            <button type="button" class="btn period-reset" id="period-reset">초기화</button>
+          </div>
+        </div>
+      </section>
+
       <section class="kpis" aria-label="요약 지표">
         <div class="kpi kpi-accent">
-          <span class="kpi-label">오늘 매출</span>
+          <span class="kpi-label" id="kpi-today-rev-label">오늘 매출</span>
           <span class="kpi-value" id="kpi-today-rev">–</span>
           <span class="kpi-foot">
             <span class="delta" id="kpi-today-rev-delta" hidden></span>
@@ -877,7 +981,7 @@
           </span>
         </div>
         <div class="kpi">
-          <span class="kpi-label">이번 달 매출</span>
+          <span class="kpi-label" id="kpi-month-rev-label">이번 달 매출</span>
           <span class="kpi-value" id="kpi-month-rev">–</span>
           <span class="kpi-foot">
             <span class="delta" id="kpi-month-rev-delta" hidden></span>
@@ -913,17 +1017,17 @@
         </div>
         <div class="profit-grid">
           <div class="profit-tile profit-tile-main">
-            <span class="profit-label">이번 달 순수익</span>
+            <span class="profit-label" id="profit-month-label">이번 달 순수익</span>
             <span class="profit-value" id="profit-month">–</span>
             <span class="profit-note" id="profit-month-note"></span>
           </div>
           <div class="profit-tile">
-            <span class="profit-label">누적 순수익</span>
+            <span class="profit-label" id="profit-total-label">누적 순수익</span>
             <span class="profit-value" id="profit-total">–</span>
             <span class="profit-note" id="profit-total-note"></span>
           </div>
           <div class="profit-tile">
-            <span class="profit-label">총 사입비</span>
+            <span class="profit-label" id="profit-purchases-label">총 사입비</span>
             <span class="profit-value" id="profit-purchases">–</span>
             <span class="profit-note" id="profit-purchases-note"></span>
           </div>
@@ -947,7 +1051,7 @@
             <h2 class="card-title">매출 · 수익</h2>
             <p class="card-sub" id="chart-range-label"></p>
           </div>
-          <div class="seg" role="group" aria-label="기간 선택">
+          <div class="seg" id="chart-seg" role="group" aria-label="기간 선택">
             <button type="button" class="seg-btn" data-range="7" aria-pressed="false">7일</button>
             <button type="button" class="seg-btn is-active" data-range="14" aria-pressed="true">14일</button>
             <button type="button" class="seg-btn" data-range="30" aria-pressed="false">30일</button>
@@ -977,7 +1081,7 @@
         <section class="card" aria-label="다가오는 픽업 일정">
           <div class="card-head">
             <h2 class="card-title">픽업 일정</h2>
-            <span class="card-cap">다가오는 날짜</span>
+            <span class="card-cap" id="pickup-cap">다가오는 날짜</span>
           </div>
           <div id="pickup-schedule" class="pickup-list"></div>
         </section>

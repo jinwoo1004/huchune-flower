@@ -402,6 +402,7 @@ function formatMonthDayKorean(dateStr) {
 
 /**
  * 일별 매출·수익 시리즈. opts.days = 7 | 14 | 30 | 'all', opts.todayKst.
+ * opts.from / opts.to (YYYY-MM-DD)를 주면 그 기간(둘 다 포함)의 일별 축을 만든다(요약 기간 필터용).
  * 주문일시(orderedAt)의 한국시간 날짜로 묶고, 값이 0인 날도 빠짐없이 넣는다.
  */
 function buildDailySeries(rows, opts) {
@@ -409,8 +410,13 @@ function buildDailySeries(rows, opts) {
   const list = rows || [];
   const today = String(o.todayKst || kstDateString(new Date()));
   const isAll = o.days === 'all' || o.days === '전체';
-  let startDate;
-  if (isAll) {
+  let startDate, endDate = today;
+  const rangeFrom = isYmdDate(o.from) ? o.from : '';
+  const rangeTo = isYmdDate(o.to) ? o.to : '';
+  if (rangeFrom && rangeTo) {
+    startDate = rangeFrom <= rangeTo ? rangeFrom : rangeTo;
+    endDate = rangeFrom <= rangeTo ? rangeTo : rangeFrom;
+  } else if (isAll) {
     let earliest = '';
     for (let i = 0; i < list.length; i++) {
       const d = rowOrderDate(list[i]);
@@ -424,7 +430,7 @@ function buildDailySeries(rows, opts) {
     const n = Math.max(1, parseInt(o.days, 10) || 14);
     startDate = addDaysKst(today, -(n - 1));
   }
-  const nDays = Math.max(1, diffDaysKst(startDate, today) + 1);
+  const nDays = Math.max(1, diffDaysKst(startDate, endDate) + 1);
   const map = new Map();
   for (let i = 0; i < nDays; i++) {
     const date = addDaysKst(startDate, i);
@@ -444,7 +450,7 @@ function buildDailySeries(rows, opts) {
   const days = [];
   let totalRevenue = 0, totalMargin = 0, totalCount = 0;
   map.forEach(function (v) { days.push(v); totalRevenue += v.revenue; totalMargin += v.margin; totalCount += v.count; });
-  return { startDate: startDate, endDate: today, days: days, totalRevenue: totalRevenue, totalMargin: totalMargin, totalCount: totalCount };
+  return { startDate: startDate, endDate: endDate, days: days, totalRevenue: totalRevenue, totalMargin: totalMargin, totalCount: totalCount };
 }
 
 /**
@@ -560,15 +566,23 @@ function buildSizeBreakdown(rows) {
   return { total: total, items: items };
 }
 
-/** 다가오는 픽업 일정: 오늘 이후 픽업날짜별 건수 (가까운 날짜부터 limit개) */
-function buildPickupSchedule(rows, todayKst, limit) {
+/**
+ * 다가오는 픽업 일정: 오늘 이후 픽업날짜별 건수 (가까운 날짜부터 limit개)
+ * opts.from / opts.to (YYYY-MM-DD)를 주면 그 기간에 픽업날짜가 든 일정을 지난 날짜까지 포함해 모은다(요약 기간 필터용).
+ */
+function buildPickupSchedule(rows, todayKst, limit, opts) {
   const today = String(todayKst || kstDateString(new Date()));
   const maxDates = Math.max(1, parseInt(limit, 10) || 5);
+  const o = opts || {};
+  const from = isYmdDate(o.from) ? o.from : '';
+  const to = isYmdDate(o.to) ? o.to : '';
+  const rangeMode = !!(from && to);
   const map = new Map();
   const list = rows || [];
   for (let i = 0; i < list.length; i++) {
     const d = normalizeDateString(list[i] && list[i].pickupDate);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < today) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    if (rangeMode ? (d < from || d > to) : (d < today)) continue;
     map.set(d, (map.get(d) || 0) + 1);
   }
   const dates = Array.from(map.keys()).sort().slice(0, maxDates);
@@ -579,7 +593,7 @@ function buildPickupSchedule(rows, todayKst, limit) {
     total += c;
     return { date: d, label: formatKoreanDay(d).replace(/^\d{4}-/, ''), dday: diffDaysKst(today, d), count: c };
   });
-  return { dateCount: map.size, items: items, max: max, total: total };
+  return { dateCount: map.size, items: items, max: max, total: total, rangeMode: rangeMode };
 }
 
 /* ----- 꽃 사입 내역 · 실제 순수익 (매출 − 사입비) ----- */
@@ -662,6 +676,187 @@ function computeProfit(rows, purchases, todayKst) {
   p.totalProfit = p.totalRevenue - p.totalPurchases;
   p.monthProfit = p.monthRevenue - p.monthPurchases;
   return p;
+}
+
+/* ----- 요약 탭 기간별 검색(기간 필터) -----
+   빠른 선택 칩: 전체(기본, 기존 요약 그대로) / 오늘 / 최근 7일 / 이번 달 / 지난 달 / 직접 선택(시작일~종료일).
+   기준일은 주문은 주문일시(orderedAt)의 한국시간 날짜, 사입은 구매일(date)이다. */
+
+const SUMMARY_PERIOD_CHIPS = [
+  { id: 'all', label: '전체' },
+  { id: 'today', label: '오늘' },
+  { id: '7d', label: '최근 7일' },
+  { id: 'month', label: '이번 달' },
+  { id: 'prevmonth', label: '지난 달' },
+  { id: 'custom', label: '직접 선택' },
+];
+const IMPORTANT_STATUS_VALUES = ['접수', '입금완료', '제작중', '픽업완료', '취소'];
+
+/** "YYYY-MM-DD" 형식인지 */
+function isYmdDate(text) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(text == null ? '' : text));
+}
+
+/** 날짜 입력값을 "YYYY-MM-DD"로 정리 (못 읽으면 '') */
+function normalizeYmd(text) {
+  const d = normalizeDateString(text);
+  return isYmdDate(d) ? d : '';
+}
+
+/** "2026-12-01", "2026-12-27" → "2026.12.01 ~ 2026.12.27" (같은 날은 한 번, 같은 해는 끝 연도 생략) */
+function formatPeriodRange(from, to) {
+  const a = isYmdDate(from) ? String(from).replace(/-/g, '.') : '';
+  const b = isYmdDate(to) ? String(to).replace(/-/g, '.') : '';
+  if (!a && !b) return '';
+  if (!b || a === b) return a || b;
+  if (!a) return b;
+  if (a.slice(0, 4) === b.slice(0, 4)) return a + ' ~ ' + b.slice(5);
+  return a + ' ~ ' + b;
+}
+
+/**
+ * 요약 기간 필터를 실제 날짜 범위로 바꿈.
+ * period: 'all' | 'today' | '7d' | 'month' | 'prevmonth' | 'custom'
+ * custom: { from, to } (YYYY-MM-DD). 직접 선택은 시작일 > 종료일이면 자동으로 바꿔서(swapped=true) 계산한다.
+ * 반환: { id, label, all, from, to, dayCount, swapped, valid }
+ *   - 모두: all=true, from/to=''
+ *   - 직접 선택에 날짜가 하나도 없음: valid=false
+ */
+function resolveSummaryPeriod(period, custom, todayKst) {
+  const today = isYmdDate(todayKst) ? String(todayKst) : kstDateString(new Date());
+  const id = SUMMARY_PERIOD_CHIPS.some(function (p) { return p.id === period; }) ? period : 'all';
+  const out = { id: id, label: '전체', all: id === 'all', from: '', to: '', dayCount: 0, swapped: false, valid: true, today: today };
+  if (id === 'all') return out;
+  if (id === 'today') {
+    out.label = '오늘'; out.from = today; out.to = today;
+  } else if (id === '7d') {
+    out.label = '최근 7일'; out.from = addDaysKst(today, -6); out.to = today;
+  } else if (id === 'month') {
+    out.label = '이번 달'; out.from = today.slice(0, 8) + '01'; out.to = today;
+  } else if (id === 'prevmonth') {
+    out.label = '지난 달';
+    const m = /^(\d{4})-(\d{2})/.exec(today);
+    const y = +m[1], mo = +m[2];
+    const prev = new Date(Date.UTC(y, mo - 2, 1));
+    const py = prev.getUTCFullYear(), pmo = prev.getUTCMonth() + 1;
+    const last = new Date(Date.UTC(y, mo - 1, 0)).getUTCDate(); // 이번 달 1일 전날 = 지난 달 말일
+    out.from = py + '-' + pad2(pmo) + '-01';
+    out.to = py + '-' + pad2(pmo) + '-' + pad2(last);
+  } else {
+    out.label = '직접 선택';
+    const c = custom || {};
+    let from = normalizeYmd(c.from), to = normalizeYmd(c.to);
+    if (!from && !to) { out.valid = false; return out; }
+    if (!from) from = to;
+    if (!to) to = from;
+    if (from > to) { const t = from; from = to; to = t; out.swapped = true; }
+    out.from = from; out.to = to;
+  }
+  if (isYmdDate(out.from) && isYmdDate(out.to)) out.dayCount = Math.max(1, diffDaysKst(out.from, out.to) + 1);
+  return out;
+}
+
+/** 선택 기간의 바로 앞 같은 길이 기간 (증감 배지 비교용). 전체 기간이면 null. */
+function previousPeriodRange(period) {
+  if (!period || period.all || !period.valid || !isYmdDate(period.from) || !isYmdDate(period.to)) return null;
+  const to = addDaysKst(period.from, -1);
+  const from = addDaysKst(to, -(Math.max(1, period.dayCount || 1) - 1));
+  if (!isYmdDate(from) || !isYmdDate(to)) return null;
+  return { from: from, to: to, dayCount: Math.max(1, diffDaysKst(from, to) + 1) };
+}
+
+/** 날짜 문자열 "YYYY-MM-DD"가 [from, to] 안인지 (둘 다 포함) */
+function rowInRange(dateStr, from, to) {
+  return isYmdDate(dateStr) && !!from && !!to && dateStr >= from && dateStr <= to;
+}
+
+/** 주문을 기간(주문일시 한국시간 날짜)으로 거름. 전체/잘못된 기간이면 그대로 복사해서 돌려준다. */
+function filterRowsForPeriod(rows, period) {
+  const list = rows || [];
+  if (!period || period.all || !period.valid) return list.slice();
+  return list.filter(function (r) { return rowInRange(rowOrderDate(r), period.from, period.to); });
+}
+
+/** 사입 내역을 구매일(date)로 거름. 전체/잘못된 기간이면 정리된 전체 목록. */
+function filterPurchasesForPeriod(purchases, period) {
+  const list = normalizePurchases(purchases);
+  if (!period || period.all || !period.valid) return list;
+  return list.filter(function (x) { return rowInRange(x.date, period.from, period.to); });
+}
+
+/** [from, to] 기간의 주문·사입 합계 (테스트 행은 호출자가 이미 뺀 visible rows를 넘긴다). */
+function summarizeRange(rows, purchases, from, to) {
+  const out = {
+    from: from, to: to, dayCount: Math.max(1, diffDaysKst(from, to) + 1),
+    rowCount: 0, orderCount: 0, revenue: 0, cost: 0, margin: 0, marginRate: 0,
+    netRevenue: 0, cancelledCount: 0, cancelledAmount: 0,
+    purchaseTotal: 0, purchaseCount: 0, profit: 0,
+    statusCounts: {},
+  };
+  IMPORTANT_STATUS_VALUES.forEach(function (s) { out.statusCounts[s] = 0; });
+  const list = rows || [];
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i] || {};
+    if (!rowInRange(rowOrderDate(r), from, to)) continue;
+    const amt = Number(r.amount) || 0;
+    const cst = Number(r.cost) || 0;
+    const mg = (r.margin != null && r.margin !== '' && isFinite(Number(r.margin))) ? Number(r.margin) : (amt - cst);
+    out.rowCount += 1;
+    if (String(r.size == null ? '' : r.size).trim() !== '') out.orderCount += 1;
+    out.revenue += amt; out.cost += cst; out.margin += mg;
+    const st = normalizeOrderStatus(r.status);
+    if (st) out.statusCounts[st] = (out.statusCounts[st] || 0) + 1;
+    if (st === '취소') {
+      out.cancelledCount += 1;
+      out.cancelledAmount += amt;
+    } else {
+      out.netRevenue += amt;
+    }
+  }
+  const pur = normalizePurchases(purchases);
+  for (let j = 0; j < pur.length; j++) {
+    const x = pur[j];
+    if (!rowInRange(x.date, from, to)) continue;
+    out.purchaseTotal += x.amount;
+    out.purchaseCount += 1;
+  }
+  out.marginRate = out.revenue > 0 ? (out.margin / out.revenue) * 100 : 0;
+  out.profit = out.netRevenue - out.purchaseTotal;
+  return out;
+}
+
+/** 상태별 건수 → "접수 2건 · 입금완료 1건 · 제작중 0건 · 픽업완료 1건 · 취소 0건" */
+function periodStatusText(statusCounts) {
+  const sc = statusCounts || {};
+  const keys = IMPORTANT_STATUS_VALUES.slice();
+  Object.keys(sc).forEach(function (k) { if (keys.indexOf(k) === -1 && sc[k] > 0) keys.push(k); });
+  return keys.map(function (k) { return k + ' ' + (sc[k] || 0) + '건'; }).join(' · ');
+}
+
+/**
+ * 선택 기간 요약.
+ * - 매출·원가·마진·건수·상태별 건수: 주문일시가 [from, to]인 주문
+ * - 사입비·순수익: 구매일이 [from, to]인 사입만 더하고, 순수익은 취소 주문을 뺀 매출 − 사입비
+ * - prev: 바로 앞 같은 길이 기간의 같은 합계 (증감 비교용)
+ * period가 전체(all)이거나 직접 선택 날짜가 없으면 null (전체 요약은 기존 computeSummary/computeProfit 그대로).
+ */
+function computePeriodSummary(rows, purchases, period, todayKst) {
+  const today = isYmdDate(todayKst) ? String(todayKst) : kstDateString(new Date());
+  const per = (period && typeof period === 'object') ? period : resolveSummaryPeriod(period, null, today);
+  if (!per || per.all || !per.valid || !isYmdDate(per.from) || !isYmdDate(per.to)) return null;
+  const cur = summarizeRange(rows, purchases, per.from, per.to);
+  const pr = previousPeriodRange(per);
+  const prev = pr ? summarizeRange(rows, purchases, pr.from, pr.to) : null;
+  return {
+    id: per.id, label: formatPeriodRange(per.from, per.to), period: per,
+    from: cur.from, to: cur.to, dayCount: cur.dayCount,
+    rowCount: cur.rowCount, orderCount: cur.orderCount,
+    revenue: cur.revenue, cost: cur.cost, margin: cur.margin, marginRate: cur.marginRate,
+    netRevenue: cur.netRevenue, cancelledCount: cur.cancelledCount, cancelledAmount: cur.cancelledAmount,
+    purchaseTotal: cur.purchaseTotal, purchaseCount: cur.purchaseCount, profit: cur.profit,
+    statusCounts: cur.statusCounts,
+    prev: prev,
+  };
 }
 
 /** 사입 입력값 검증: 문제가 없으면 '' */
@@ -1384,6 +1579,17 @@ const AdminCore = {
   normalizePurchases: normalizePurchases,
   sortPurchases: sortPurchases,
   computeProfit: computeProfit,
+  SUMMARY_PERIOD_CHIPS: SUMMARY_PERIOD_CHIPS,
+  isYmdDate: isYmdDate,
+  normalizeYmd: normalizeYmd,
+  formatPeriodRange: formatPeriodRange,
+  resolveSummaryPeriod: resolveSummaryPeriod,
+  previousPeriodRange: previousPeriodRange,
+  filterRowsForPeriod: filterRowsForPeriod,
+  filterPurchasesForPeriod: filterPurchasesForPeriod,
+  summarizeRange: summarizeRange,
+  periodStatusText: periodStatusText,
+  computePeriodSummary: computePeriodSummary,
   validatePurchaseInput: validatePurchaseInput,
   buildPurchaseAddPayload: buildPurchaseAddPayload,
   buildPurchaseUpdatePayload: buildPurchaseUpdatePayload,
@@ -1411,7 +1617,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       todayKst: '',
       chartLayout: null,
       tipIndex: null,
-      ui: { query: '', status: '전체', showTests: false, range: '14' },
+      ui: { query: '', status: '전체', showTests: false, range: '14', period: 'all', periodFrom: '', periodTo: '', periodCustomOpen: false },
     };
 
     function AppError(code, message) { this.code = code; this.message = message; }
@@ -1792,47 +1998,198 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (n) n.textContent = note || '';
     }
 
+    /* ---------- 요약 기간 선택 바 (기간별 검색) ---------- */
+    function currentTodayKst() {
+      return app.todayKst || kstDateString(new Date());
+    }
+
+    function summaryPeriodOf(todayKst) {
+      return resolveSummaryPeriod(app.ui.period, { from: app.ui.periodFrom, to: app.ui.periodTo }, todayKst || currentTodayKst());
+    }
+
+    function setLabelText(id, text) {
+      const el = $(id);
+      if (el) el.textContent = text;
+    }
+
+    function setPeriodHint(text, kind) {
+      const el = $('period-hint');
+      if (!el) return;
+      if (!text) { el.hidden = true; el.textContent = ''; return; }
+      el.textContent = text;
+      el.hidden = false;
+      el.classList.toggle('is-info', kind === 'info');
+    }
+
+    function defaultCustomPeriod() {
+      const period = summaryPeriodOf(currentTodayKst());
+      const today = currentTodayKst();
+      if (isYmdDate(app.ui.periodFrom) && isYmdDate(app.ui.periodTo)) return { from: app.ui.periodFrom, to: app.ui.periodTo };
+      if (!period.all && period.valid) return { from: period.from, to: period.to };
+      return { from: addDaysKst(today, -6), to: today };
+    }
+
+    function syncPeriodDateDisplays() {
+      const fromEl = $('period-from');
+      const toEl = $('period-to');
+      const fmt = function (v) { return isYmdDate(v) ? String(v).replace(/-/g, '.') : ''; };
+      const fv = fromEl ? fmt(fromEl.value) : '';
+      const tv = toEl ? fmt(toEl.value) : '';
+      const fd = $('period-from-display');
+      const td = $('period-to-display');
+      if (fd) { fd.textContent = fv || '날짜 선택'; fd.classList.toggle('is-empty', !fv); }
+      if (td) { td.textContent = tv || '날짜 선택'; td.classList.toggle('is-empty', !tv); }
+      if (app.ui.periodCustomOpen && fv && tv && fromEl.value > toEl.value) {
+        setPeriodHint('시작일이 종료일보다 늦어요. 적용하면 자동으로 바꿔 계산해요.', '');
+      } else if (app.ui.periodCustomOpen) {
+        setPeriodHint('', '');
+      }
+    }
+
+    function fillPeriodDateInputs(force) {
+      const fromEl = $('period-from');
+      const toEl = $('period-to');
+      if (!fromEl || !toEl) return;
+      const def = defaultCustomPeriod();
+      if (force || !isYmdDate(fromEl.value)) fromEl.value = def.from;
+      if (force || !isYmdDate(toEl.value)) toEl.value = def.to;
+      syncPeriodDateDisplays();
+    }
+
+    function renderPeriodBar(period) {
+      const open = period.id === 'custom' || !!app.ui.periodCustomOpen;
+      document.querySelectorAll('.period-chip').forEach(function (btn) {
+        const id = btn.getAttribute('data-period');
+        const on = id === period.id;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (id === 'custom') {
+          btn.classList.toggle('is-open', open && !on);
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+      });
+      const box = $('period-custom');
+      if (box) box.hidden = !open;
+      const rangeEl = $('period-range');
+      if (rangeEl) {
+        if (period.all) {
+          rangeEl.innerHTML = '<span class="period-range-name">전체</span><span class="period-range-dates">모든 주문·사입</span>';
+        } else if (period.valid) {
+          rangeEl.innerHTML = '<span class="period-range-name">' + escapeHtml(period.label) + '</span>'
+            + '<span class="period-range-dates">' + escapeHtml(formatPeriodRange(period.from, period.to)) + '</span>';
+        } else {
+          rangeEl.innerHTML = '<span class="period-range-name">직접 선택</span><span class="period-range-dates">날짜를 고르고 적용을 눌러 주세요</span>';
+        }
+      }
+      if (open) fillPeriodDateInputs(false);
+    }
+
+    function applyPeriodSelection() {
+      if (!app.snapshot) return;
+      renderSummary(app.visibleRows || [], app.todayKst || kstDateString(new Date()), app.hiddenCount || 0);
+    }
+
     function renderSummary(visible, todayKst, hiddenCount) {
       const rows = visible || [];
       const hc = hiddenCount == null ? (app.hiddenCount || 0) : hiddenCount;
-      const s = computeSummary(rows, todayKst);
+      const period = summaryPeriodOf(todayKst);
+      renderPeriodBar(period);
+      const ps = period.all ? null : computePeriodSummary(rows, snapshotPurchases(), period, todayKst);
 
-      setKpi('kpi-today-rev', kpiNumber(s.todayRevenue) + '<small>원</small>',
-        deltaInfo(s.todayRevenue, s.yesterdayRevenue, { unit: 'percent' }),
-        '어제 ' + formatWon(s.yesterdayRevenue));
-      setKpi('kpi-month-rev', kpiNumber(s.monthRevenue) + '<small>원</small>',
-        deltaInfo(s.monthRevenue, s.prevMonthRevenue, { unit: 'percent' }),
-        '지난달 ' + formatWon(s.prevMonthRevenue));
-      setKpi('kpi-orders', kpiNumber(s.totalOrders) + '<small>건</small>',
-        deltaInfo(s.monthOrders, s.prevMonthOrders, { unit: 'count' }),
-        '이번 달 ' + s.monthOrders + '건 · 오늘 ' + s.todayOrders + '건');
-      setKpi('kpi-margin-rate', escapeHtml(s.marginRate.toFixed(1)) + '<small>%</small>',
-        s.prevMonthRevenue > 0 ? deltaInfo(s.monthMarginRate, s.prevMonthMarginRate, { unit: 'pp' }) : null,
-        '수익 ' + formatWon(s.margin));
+      if (!ps) {
+        /* ===== 전체(기본) — 기존 전체 요약 그대로 ===== */
+        const s = computeSummary(rows, todayKst);
+        setLabelText('kpi-today-rev-label', '오늘 매출');
+        setLabelText('kpi-month-rev-label', '이번 달 매출');
+        setLabelText('profit-month-label', '이번 달 순수익');
+        setLabelText('profit-total-label', '누적 순수익');
+        setLabelText('profit-purchases-label', '총 사입비');
+        setLabelText('pickup-cap', '다가오는 날짜');
+
+        setKpi('kpi-today-rev', kpiNumber(s.todayRevenue) + '<small>원</small>',
+          deltaInfo(s.todayRevenue, s.yesterdayRevenue, { unit: 'percent' }),
+          '어제 ' + formatWon(s.yesterdayRevenue));
+        setKpi('kpi-month-rev', kpiNumber(s.monthRevenue) + '<small>원</small>',
+          deltaInfo(s.monthRevenue, s.prevMonthRevenue, { unit: 'percent' }),
+          '지난달 ' + formatWon(s.prevMonthRevenue));
+        setKpi('kpi-orders', kpiNumber(s.totalOrders) + '<small>건</small>',
+          deltaInfo(s.monthOrders, s.prevMonthOrders, { unit: 'count' }),
+          '이번 달 ' + s.monthOrders + '건 · 오늘 ' + s.todayOrders + '건');
+        setKpi('kpi-margin-rate', escapeHtml(s.marginRate.toFixed(1)) + '<small>%</small>',
+          s.prevMonthRevenue > 0 ? deltaInfo(s.monthMarginRate, s.prevMonthMarginRate, { unit: 'pp' }) : null,
+          '수익 ' + formatWon(s.margin));
+
+        const meta = $('summary-meta');
+        if (meta) {
+          const parts = [];
+          parts.push('접수 대기 <b>' + s.pending + '건</b>');
+          parts.push('오늘 픽업 <b>' + s.todayPickup + '건</b>');
+          if (hc > 0 && !app.ui.showTests) parts.push('테스트·검증 ' + hc + '건 제외');
+          meta.innerHTML = parts.join('<span class="dot">·</span>');
+        }
+
+        const footnote = $('summary-footnote');
+        if (footnote) {
+          footnote.textContent = app.ui.showTests
+            ? '테스트·검증 행을 포함한 ' + rows.length + '건 기준이에요.'
+            : (hc > 0
+              ? '테스트·검증 행 ' + hc + '건은 빼고 계산했어요. (주문 탭의 ‘테스트·검증 행 보기’를 켜면 함께 보입니다)'
+              : '테스트·검증 표시가 있는 행은 없어요.');
+        }
+
+        renderProfit(rows, todayKst);
+        renderPurchaseList();
+
+        renderChartSection(rows, todayKst);
+        renderSizeBars(rows);
+        renderPickupList(rows, todayKst);
+        return;
+      }
+
+      /* ===== 기간 선택 모드 — 모든 지표를 선택 기간으로 다시 계산 ===== */
+      const prev = ps.prev;
+      setLabelText('kpi-today-rev-label', '기간 매출');
+      setLabelText('kpi-month-rev-label', '사입비');
+      setLabelText('profit-month-label', '기간 순수익');
+      setLabelText('profit-total-label', '기간 매출');
+      setLabelText('profit-purchases-label', '기간 사입비');
+      setLabelText('pickup-cap', '기간 내 픽업');
+
+      setKpi('kpi-today-rev', kpiNumber(ps.revenue) + '<small>원</small>',
+        prev ? deltaInfo(ps.revenue, prev.revenue, { unit: 'percent' }) : null,
+        prev ? '이전 기간 ' + formatWon(prev.revenue) : '');
+      setKpi('kpi-month-rev', kpiNumber(ps.purchaseTotal) + '<small>원</small>', null,
+        '이 기간 ' + ps.purchaseCount + '건' + (prev ? ' · 이전 기간 ' + formatWon(prev.purchaseTotal) : ''));
+      setKpi('kpi-orders', kpiNumber(ps.orderCount) + '<small>건</small>',
+        prev ? deltaInfo(ps.orderCount, prev.orderCount, { unit: 'count' }) : null,
+        prev ? '이전 기간 ' + prev.orderCount + '건' : '');
+      setKpi('kpi-margin-rate', escapeHtml(ps.marginRate.toFixed(1)) + '<small>%</small>',
+        (prev && prev.revenue > 0) ? deltaInfo(ps.marginRate, prev.marginRate, { unit: 'pp' }) : null,
+        '수익 ' + formatWon(ps.margin));
 
       const meta = $('summary-meta');
       if (meta) {
         const parts = [];
-        parts.push('접수 대기 <b>' + s.pending + '건</b>');
-        parts.push('오늘 픽업 <b>' + s.todayPickup + '건</b>');
+        if (ps.rowCount === 0) parts.push('이 기간에 주문이 없어요');
+        else parts.push(periodStatusText(ps.statusCounts));
         if (hc > 0 && !app.ui.showTests) parts.push('테스트·검증 ' + hc + '건 제외');
         meta.innerHTML = parts.join('<span class="dot">·</span>');
       }
 
       const footnote = $('summary-footnote');
       if (footnote) {
-        footnote.textContent = app.ui.showTests
-          ? '테스트·검증 행을 포함한 ' + rows.length + '건 기준이에요.'
-          : (hc > 0
-            ? '테스트·검증 행 ' + hc + '건은 빼고 계산했어요. (주문 탭의 ‘테스트·검증 행 보기’를 켜면 함께 보입니다)'
-            : '테스트·검증 표시가 있는 행은 없어요.');
+        const notices = [];
+        if (app.ui.showTests) notices.push('테스트·검증 행을 포함한 ' + rows.length + '건 중 기간에 든 주문 기준이에요.');
+        else if (hc > 0) notices.push('테스트·검증 행 ' + hc + '건은 빼고 계산했어요.');
+        notices.push('기간 합계는 주문일시(한국시간) 날짜 기준이고, 사입비는 구매일이 같은 기간인 내역만 더했어요.');
+        footnote.textContent = notices.join(' ');
       }
 
       renderProfit(rows, todayKst);
       renderPurchaseList();
 
       renderChartSection(rows, todayKst);
-      renderSizeBars(rows);
+      renderSizeBars(filterRowsForPeriod(rows, period), '이 기간에 판매한 꽃다발이 없어요');
       renderPickupList(rows, todayKst);
     }
 
@@ -1843,6 +2200,24 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function renderChartSection(rows, todayKst) {
+      const seg = $('chart-seg');
+      const period = summaryPeriodOf(todayKst);
+      if (!period.all && period.valid) {
+        /* 기간 필터 중에는 선택 기간을 그대로 일별 추이로 그린다 (7/14/30일 버튼은 숨김) */
+        if (seg) seg.hidden = true;
+        const series = buildDailySeries(rows, { from: period.from, to: period.to, todayKst: todayKst });
+        const lbl = $('chart-range-label');
+        if (lbl) lbl.textContent = period.label + ' · ' + formatPeriodRange(period.from, period.to);
+        const rv = $('ct-revenue'); if (rv) rv.textContent = formatWon(series.totalRevenue);
+        const mg = $('ct-margin'); if (mg) mg.textContent = formatWon(series.totalMargin);
+        const ct = $('ct-count'); if (ct) ct.textContent = series.totalCount + '건';
+        renderRevenueChart(series, 'period', {
+          markLastToday: series.endDate === String(todayKst),
+          ariaPrefix: '선택 기간 ' + formatPeriodRange(period.from, period.to),
+        });
+        return;
+      }
+      if (seg) seg.hidden = false;
       const range = app.ui.range || '14';
       const series = buildDailySeries(rows, { days: range === 'all' ? 'all' : Number(range), todayKst: todayKst });
       const lbl = $('chart-range-label');
@@ -1858,10 +2233,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       renderRevenueChart(series, range);
     }
 
-    function chartAriaLabel(series, range) {
+    function chartAriaLabel(series, range, opts) {
+      const o = opts || {};
       let peak = null;
       series.days.forEach(function (d) { if (!peak || d.revenue > peak.revenue) peak = d; });
-      let text = (range === 'all' ? '전체 기간' : '최근 ' + range + '일') + ' 일별 매출·수익 차트. '
+      const prefix = o.ariaPrefix || (range === 'all' ? '전체 기간' : '최근 ' + range + '일');
+      let text = prefix + ' 일별 매출·수익 차트. '
         + '매출 합계 ' + formatWon(series.totalRevenue) + ', 수익 합계 ' + formatWon(series.totalMargin)
         + ', 주문 ' + series.totalCount + '건.';
       if (peak && peak.revenue > 0) text += ' 최고 매출일은 ' + formatMonthDayKorean(peak.date) + ' ' + formatWon(peak.revenue) + '.';
@@ -1869,9 +2246,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     /* 순수 SVG 차트 — 외부 라이브러리 없이 직접 그린다 */
-    function renderRevenueChart(series, range) {
+    function renderRevenueChart(series, range, opts) {
       const wrap = $('revenue-chart');
       if (!wrap) return;
+      const o = opts || {};
+      const markLastToday = o.markLastToday !== false;
       app.tipIndex = null;
       const width = Math.max(280, Math.floor(wrap.clientWidth || 320));
       const narrow = width < 460;
@@ -1886,10 +2265,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const scale = chartScale(maxVal, 4);
       const yOf = function (v) { return padT + plotH - (Math.max(0, Number(v) || 0) / scale.max) * plotH; };
       const colW = plotW / Math.max(1, n);
-      const barW = Math.max(2, Math.min(26, colW * 0.56));
+      const barW = Math.max(n > 60 ? 1 : 2, Math.min(26, colW * 0.56));
 
       const parts = [];
-      parts.push('<svg viewBox="0 0 ' + width + ' ' + height + '" width="' + width + '" height="' + height + '" role="group" aria-label="' + escapeHtml(chartAriaLabel(series, range)) + '">');
+      parts.push('<svg viewBox="0 0 ' + width + ' ' + height + '" width="' + width + '" height="' + height + '" role="group" aria-label="' + escapeHtml(chartAriaLabel(series, range, opts)) + '">');
 
       /* Y 눈금 + 가로선 */
       for (let t = 0; t < scale.ticks.length; t++) {
@@ -1931,7 +2310,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const i = labelIdx[k];
         const cx = padL + colW * i + colW / 2;
         const isLast = i === n - 1;
-        parts.push('<text x="' + cx.toFixed(1) + '" y="' + (height - 7) + '" text-anchor="middle" font-size="10.5" font-weight="' + (isLast ? '700' : '500') + '" fill="' + (isLast ? '#3182F6' : '#98A2AB') + '">' + (isLast ? '오늘' : escapeHtml(shortMonthDay(days[i].date))) + '</text>');
+        parts.push('<text x="' + cx.toFixed(1) + '" y="' + (height - 7) + '" text-anchor="middle" font-size="10.5" font-weight="' + (isLast ? '700' : '500') + '" fill="' + (isLast ? '#3182F6' : '#98A2AB') + '">' + (isLast && markLastToday ? '오늘' : escapeHtml(shortMonthDay(days[i].date))) + '</text>');
       }
 
       /* 픽 영역 — 투명 사각형(탭·클릭·키보드) */
@@ -1992,14 +2371,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       app.tipIndex = idx;
     }
 
-    function renderSizeBars(rows) {
+    function renderSizeBars(rows, emptyText) {
       const el = $('size-bars');
       if (!el) return;
+      const period = summaryPeriodOf();
       const b = buildSizeBreakdown(rows);
       const cap = $('size-total');
-      if (cap) cap.textContent = b.total > 0 ? '총 ' + b.total + '개' : '수량 기준';
+      if (cap) {
+        const prefix = period.all ? '' : '기간 ';
+        cap.textContent = b.total > 0 ? (prefix + '총 ' + b.total + '개') : (period.all ? '수량 기준' : '기간 0개');
+      }
       if (b.total === 0) {
-        el.innerHTML = '<div class="empty-mini">아직 판매한 꽃다발이 없어요</div>';
+        el.innerHTML = '<div class="empty-mini">' + escapeHtml(emptyText || '아직 판매한 꽃다발이 없어요') + '</div>';
         return;
       }
       el.innerHTML = b.items.map(function (it) {
@@ -2016,14 +2399,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function renderPickupList(rows, todayKst) {
       const el = $('pickup-schedule');
       if (!el) return;
-      const sch = buildPickupSchedule(rows, todayKst, 5);
+      const period = summaryPeriodOf(todayKst);
+      const sch = buildPickupSchedule(rows, todayKst, 5, period.all ? null : { from: period.from, to: period.to });
       if (!sch.items.length) {
-        el.innerHTML = '<div class="empty-mini">다가오는 픽업이 없어요</div>';
+        el.innerHTML = '<div class="empty-mini">' + (period.all ? '다가오는 픽업이 없어요' : '이 기간에 픽업 일정이 없어요') + '</div>';
         return;
       }
       el.innerHTML = sch.items.map(function (it) {
         const w = sch.max > 0 ? Math.max(8, Math.round((it.count / sch.max) * 100)) : 0;
-        const rel = it.dday === 0 ? '오늘' : (it.dday === 1 ? '내일' : 'D-' + it.dday);
+        const rel = it.dday === 0 ? '오늘' : (it.dday > 0 ? (it.dday === 1 ? '내일' : 'D-' + it.dday) : 'D+' + (-it.dday));
         return '<div class="pickup-row">'
           + '<span class="pickup-date">' + escapeHtml(it.label) + '<em>' + escapeHtml(rel) + '</em></span>'
           + '<span class="pickup-track"><span class="pickup-fill" style="width:' + w + '%"></span></span>'
@@ -2053,6 +2437,27 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function renderProfit(rows, todayKst) {
+      const period = summaryPeriodOf(todayKst);
+      if (!period.all) {
+        const ps = computePeriodSummary(rows, snapshotPurchases(), period, todayKst);
+        if (ps) {
+          setLabelText('profit-month-label', '기간 순수익');
+          setLabelText('profit-total-label', '기간 매출');
+          setLabelText('profit-purchases-label', '기간 사입비');
+          setProfitValue('profit-month', ps.profit, 'profit-month-note',
+            '매출 ' + formatWon(ps.netRevenue) + ' − 사입비 ' + formatWon(ps.purchaseTotal));
+          setProfitValue('profit-total', ps.netRevenue, 'profit-total-note',
+            ps.cancelledCount > 0 ? '취소 ' + ps.cancelledCount + '건(' + formatWon(ps.cancelledAmount) + ') 제외' : '취소 주문 0건 · 그대로 반영');
+          setProfitValue('profit-purchases', ps.purchaseTotal, 'profit-purchases-note',
+            '이 기간 ' + ps.purchaseCount + '건 / 전체 ' + normalizePurchases(snapshotPurchases()).length + '건');
+          const pcap = $('profit-cap');
+          if (pcap && ps.period) pcap.textContent = formatPeriodRange(ps.from, ps.to) + ' 기준';
+          return;
+        }
+      }
+      setLabelText('profit-month-label', '이번 달 순수익');
+      setLabelText('profit-total-label', '누적 순수익');
+      setLabelText('profit-purchases-label', '총 사입비');
       const p = computeProfit(rows, snapshotPurchases(), todayKst);
       setProfitValue('profit-month', p.monthProfit, 'profit-month-note',
         '매출 ' + formatWon(p.monthRevenue) + ' − 사입비 ' + formatWon(p.monthPurchases));
@@ -2072,15 +2477,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function renderPurchaseList() {
       const listEl = $('purchase-list');
       if (!listEl) return;
-      const items = sortPurchases(snapshotPurchases());
+      const period = summaryPeriodOf();
+      const allItems = sortPurchases(snapshotPurchases());
+      const items = filterPurchasesForPeriod(allItems, period);
       const cap = $('purchase-count');
       if (cap) {
         let total = 0;
         for (let i = 0; i < items.length; i++) total += items[i].amount;
-        cap.textContent = items.length ? '총 ' + items.length + '건 · ' + formatWon(total) : '총 0건';
+        if (period.all) cap.textContent = items.length ? '총 ' + items.length + '건 · ' + formatWon(total) : '총 0건';
+        else cap.textContent = items.length ? '기간 ' + items.length + '건 · ' + formatWon(total) : '기간 0건';
       }
       if (!items.length) {
-        listEl.innerHTML = '<div class="purchase-empty">아직 입력한 사입 내역이 없어요. 아래 <b>구매내역</b> 버튼을 눌러 적어 보세요.</div>';
+        listEl.innerHTML = period.all
+          ? '<div class="purchase-empty">아직 입력한 사입 내역이 없어요. 아래 <b>구매내역</b> 버튼을 눌러 적어 보세요.</div>'
+          : '<div class="purchase-empty">이 기간에 입력한 사입 내역이 없어요.'
+            + (allItems.length ? ' 다른 기간에 <b>' + allItems.length + '건</b>이 있어요.' : '') + '</div>';
         return;
       }
       listEl.innerHTML = items.map(function (x) {
@@ -3724,6 +4135,83 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           app.ui.range = range;
           if (!app.snapshot) return;
           renderChartSection(app.visibleRows || [], app.todayKst || kstDateString(new Date()));
+        });
+      });
+
+      /* 요약 기간별 검색 바: 전체 / 오늘 / 최근 7일 / 이번 달 / 지난 달 / 직접 선택 */
+      document.querySelectorAll('.period-chip').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const id = btn.getAttribute('data-period') || 'all';
+          if (id === 'custom') {
+            app.ui.periodCustomOpen = true;
+            fillPeriodDateInputs(true);
+            if (!app.snapshot) return;
+            applyPeriodSelection();
+            /* 직접 선택을 누르면 날짜 입력으로 바로 이어지게 한다 */
+            const fromEl = $('period-from');
+            if (fromEl) { try { fromEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+            return;
+          }
+          app.ui.period = id;
+          app.ui.periodCustomOpen = false;
+          setPeriodHint('', '');
+          if (!app.snapshot) return;
+          applyPeriodSelection();
+        });
+      });
+      const periodApply = $('period-apply');
+      if (periodApply) {
+        periodApply.addEventListener('click', function () {
+          const fromEl = $('period-from');
+          const toEl = $('period-to');
+          let from = normalizeYmd(fromEl ? fromEl.value : '');
+          let to = normalizeYmd(toEl ? toEl.value : '');
+          if (!from && !to) {
+            setPeriodHint('시작일과 종료일을 먼저 선택해 주세요.', 'info');
+            return;
+          }
+          if (!from) from = to;
+          if (!to) to = from;
+          let swapped = false;
+          if (from > to) { const t = from; from = to; to = t; swapped = true; }
+          if (fromEl) fromEl.value = from;
+          if (toEl) toEl.value = to;
+          app.ui.period = 'custom';
+          app.ui.periodFrom = from;
+          app.ui.periodTo = to;
+          app.ui.periodCustomOpen = true;
+          if (!app.snapshot) return;
+          applyPeriodSelection();
+          setPeriodHint(swapped ? '시작일이 종료일보다 늦어 자동으로 바꿔서 계산했어요.' : '', swapped ? '' : 'info');
+        });
+      }
+      const periodReset = $('period-reset');
+      if (periodReset) {
+        periodReset.addEventListener('click', function () {
+          app.ui.period = 'all';
+          app.ui.periodFrom = '';
+          app.ui.periodTo = '';
+          app.ui.periodCustomOpen = false;
+          const fromEl = $('period-from');
+          const toEl = $('period-to');
+          if (fromEl) fromEl.value = '';
+          if (toEl) toEl.value = '';
+          setPeriodHint('', '');
+          if (!app.snapshot) return;
+          applyPeriodSelection();
+        });
+      }
+      ['period-from', 'period-to'].forEach(function (id) {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener('input', syncPeriodDateDisplays);
+        el.addEventListener('change', syncPeriodDateDisplays);
+        el.addEventListener('click', function () {
+          try {
+            if (window.matchMedia && window.matchMedia('(pointer: fine)').matches && typeof el.showPicker === 'function') {
+              el.showPicker();
+            }
+          } catch (e) { /* showPicker 미지원/차단은 무시 */ }
         });
       });
 
