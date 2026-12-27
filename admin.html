@@ -4,8 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#191f28">
 <title>후추네 꽃다발 관리자</title>
+<link rel="manifest" href="admin-manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/admin-apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="후추네 관리">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
   :root{
     /* 주문 페이지와 같은 토스 블루 팔레트 */
@@ -30,6 +36,9 @@
     --err-bg:#FFF1F1;
     --err-line:#FBD5D8;
     --err-ink:#C22F3B;
+    /* 입금완료 배지: 진한 초록(흰 글씨) */
+    --paid-bg:#146C43;
+    --paid-ink:#FFFFFF;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
@@ -287,6 +296,7 @@
     letter-spacing:-0.1px;white-space:nowrap;line-height:1.4;
   }
   .pill-new{background:var(--accent-weak);color:var(--accent-deep)}
+  .pill-paid{background:var(--paid-bg);color:var(--paid-ink)}
   .pill-making{background:var(--warn-bg);color:var(--warn-ink)}
   .pill-done{background:var(--fill);color:var(--sub)}
   .pill-cancel{background:var(--err-bg);color:var(--err-ink)}

@@ -50,10 +50,11 @@ const ORDER_ITEMS = [
   { id: 'basket', label: '꽃바구니', price: 3000, cost: 0 },
 ];
 const ORDER_SIZE_IDS = ['mini', 's', 'm', 'l', 'xl'];
-const ORDER_STATUS_VALUES = ['접수', '제작중', '픽업완료', '취소'];
+const ORDER_STATUS_VALUES = ['접수', '입금완료', '제작중', '픽업완료', '취소'];
 const ORDER_STATUS_ALIASES = { '대기': '접수', '완료': '픽업완료' };
 const ORDER_STATUS_LABELS = {
   '접수': '접수 (대기)',
+  '입금완료': '입금완료',
   '제작중': '제작중',
   '픽업완료': '픽업완료 (완료)',
   '취소': '취소',
@@ -733,7 +734,7 @@ function buildStatusList(rows) {
     if (s) present.add(s);
   }
   const ordered = [];
-  const preset = ['접수', '제작중', '픽업완료', '취소'];
+  const preset = ['접수', '입금완료', '제작중', '픽업완료', '취소'];
   for (let i = 0; i < preset.length; i++) {
     if (present.has(preset[i])) { ordered.push(preset[i]); present.delete(preset[i]); }
   }
@@ -757,6 +758,7 @@ function freshnessInfo(generatedAt, nowMs) {
 function statusClassOf(status) {
   const s = String(status == null ? '' : status).replace(/\s+/g, '');
   if (s === '접수') return 'pill-new';
+  if (s === '입금완료') return 'pill-paid';
   if (s === '제작중') return 'pill-making';
   if (s === '픽업완료') return 'pill-done';
   if (s === '취소') return 'pill-cancel';
