@@ -422,34 +422,58 @@
   .btn-soft-danger:hover:not(:disabled){background:#FFE3E5}
   .sheet-backdrop{position:fixed;inset:0;background:rgba(25,31,40,.45);z-index:40}
   .bottom-sheet{
-    position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:50;
-    width:min(100%,560px);max-height:90vh;max-height:90dvh;overflow-y:auto;
-    background:#fff;border-radius:24px 24px 0 0;
-    padding:10px 20px calc(20px + env(safe-area-inset-bottom));
-    box-shadow:0 -18px 50px -20px rgba(25,31,40,.4);
+    position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;
+    width:calc(100% - 24px);max-width:480px;max-height:90vh;max-height:90dvh;
+    display:flex;flex-direction:column;overflow:hidden;
+    background:#fff;border-radius:24px;
+    padding:10px 0 0;
+    box-shadow:0 16px 48px rgba(0,0,0,.18);
     animation:sheetIn .24s cubic-bezier(.22,.8,.3,1) both;
   }
+  .bottom-sheet.is-dragging{transition:none;user-select:none;-webkit-user-select:none}
+  .bottom-sheet.is-dragging #order-edit-body{overflow-y:hidden}
   @keyframes sheetIn{from{transform:translate(-50%,28px);opacity:.6}to{transform:translate(-50%,0);opacity:1}}
-  .sheet-handle{width:40px;height:4px;border-radius:99px;background:var(--line-strong);margin:0 auto 10px}
-  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-  .sheet-head h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.5px}
-  .sheet-close{border:none;background:var(--fill);color:var(--sub);border-radius:10px;height:34px;padding:0 12px;font-size:13px;font-weight:700;cursor:pointer}
+  .sheet-handle{flex:0 0 auto;width:40px;height:4px;border-radius:99px;background:var(--line-strong);margin:0 auto 10px}
+  .sheet-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:0 20px;margin-bottom:14px}
+  .sheet-head h2{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px;font-weight:800;letter-spacing:-.5px}
+  .sheet-close{flex:0 0 auto;border:none;background:var(--fill);color:var(--sub);border-radius:10px;height:34px;padding:0 12px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
   .sheet-close:hover{background:var(--line-strong)}
-  .oe-order-no{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--fill);border-radius:12px;padding:10px 14px;margin-bottom:12px}
-  .oe-order-no b{font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
-  .oe-label{display:block;font-size:12.5px;font-weight:700;color:var(--sub);margin-bottom:5px;letter-spacing:-.1px}
-  .oe-field{display:block;margin-bottom:12px}
+  /* 본문만 스크롤하고 하단 버튼(저장하기·주문 삭제)은 시트 맨 아래에 고정 */
+  #order-edit-body{
+    flex:1 1 auto;min-height:0;min-width:0;width:100%;max-width:100%;
+    overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+    padding:0 20px 12px;
+  }
+  #order-edit-footer{
+    flex:0 0 auto;min-width:0;width:100%;max-width:100%;
+    background:#fff;border-top:1px solid var(--line);
+    padding:12px 20px 14px;
+    box-shadow:0 -10px 22px -18px rgba(25,31,40,.4);
+  }
+  .oe-order-no{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;background:var(--fill);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+  .oe-order-no b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
+  .oe-label{display:block;font-size:12.5px;font-weight:700;color:var(--sub);margin-bottom:5px;letter-spacing:-.1px;overflow-wrap:anywhere}
+  .oe-field{display:block;margin-bottom:12px;min-width:0;max-width:100%}
   .oe-field input,.oe-field select{
-    width:100%;height:46px;border:1.5px solid transparent;border-radius:12px;background:var(--fill);
+    display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;
+    height:46px;border:1.5px solid transparent;border-radius:12px;background:var(--fill);
     padding:0 12px;font-size:15px;font-weight:600;letter-spacing:-.2px;outline:none;
   }
   .oe-field select{cursor:pointer}
+  /* iOS Safari date·time 인풋이 제 최소 너비로 시트를 밀어내지 않도록 */
+  .oe-field input[type="date"],.oe-field input[type="time"]{
+    -webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;
+    text-align:left;font-variant-numeric:tabular-nums;
+  }
+  .oe-field input[type="date"]::-webkit-date-and-time-value,
+  .oe-field input[type="time"]::-webkit-date-and-time-value{text-align:left;margin:0}
   .oe-field input:focus,.oe-field select:focus{border-color:var(--accent);background:#fff}
   .oe-field input::placeholder{color:var(--hint);font-weight:500}
-  .oe-row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .oe-items{background:var(--fill);border-radius:16px;padding:12px 12px 4px;margin-bottom:12px}
+  .oe-row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+  .oe-row2 > .oe-field{min-width:0;margin-bottom:12px}
+  .oe-items{min-width:0;background:var(--fill);border-radius:16px;padding:12px 12px 4px;margin-bottom:12px}
   .oe-items > .oe-label{padding:0 2px 2px}
-  .oe-qty-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #fff}
+  .oe-qty-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:8px 0;border-bottom:1px solid #fff}
   .oe-qty-row:last-child{border-bottom:none}
   .oe-qty-name{display:flex;flex-direction:column;gap:1px;min-width:0}
   .oe-qty-name b{font-size:14.5px;font-weight:700;letter-spacing:-.2px}
@@ -462,31 +486,34 @@
   .oe-stepper button:hover:not(:disabled){background:var(--accent-weak)}
   .oe-stepper button:disabled{opacity:.38;cursor:default}
   .oe-stepper span{min-width:30px;text-align:center;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
-  .oe-total{display:flex;align-items:baseline;justify-content:space-between;padding:12px 2px 4px;border-top:1px solid var(--line-strong);margin:2px 0 2px}
-  .oe-total span{font-size:14px;font-weight:700;color:var(--sub)}
-  .oe-total b{font-size:24px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
-  .oe-note{font-size:12px;color:var(--hint);line-height:1.5;margin:0 2px 12px}
+  .oe-total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0;padding:12px 2px 4px;border-top:1px solid var(--line-strong);margin:2px 0 2px}
+  .oe-total span{flex:0 0 auto;font-size:14px;font-weight:700;color:var(--sub)}
+  .oe-total b{min-width:0;font-size:24px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #order-edit-footer .oe-total{padding:0 2px 10px;margin:0;border-top:none}
+  .oe-note{font-size:12px;color:var(--hint);line-height:1.5;margin:0 2px 12px;overflow-wrap:anywhere}
   .oe-error{
     background:var(--err-bg);color:var(--err-ink);box-shadow:inset 0 0 0 1px var(--err-line);
-    border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;margin-bottom:10px;line-height:1.45;
+    border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;margin-bottom:10px;line-height:1.45;overflow-wrap:anywhere;
   }
-  .oe-actions{display:flex;flex-direction:column;gap:8px}
-  .oe-actions .btn{height:52px;font-size:16px;width:100%}
-  .oe-confirm{background:var(--err-bg);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:inset 0 0 0 1px var(--err-line)}
-  .oe-confirm p{margin:0 0 10px;font-size:13.5px;font-weight:600;color:var(--err-ink);line-height:1.5}
-  .oe-confirm-btns{display:flex;gap:8px}
-  .oe-confirm-btns .btn{flex:1;height:44px;font-size:14.5px;padding:0 10px}
-  .oe-request{background:var(--accent-weak);border-radius:14px;padding:14px;margin-bottom:10px}
-  .oe-request p{margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--accent-deep);line-height:1.55;letter-spacing:-.2px}
+  .oe-actions{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .oe-actions .btn{height:52px;font-size:16px;width:100%;max-width:100%;min-width:0}
+  .oe-confirm{min-width:0;background:var(--err-bg);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:inset 0 0 0 1px var(--err-line)}
+  #order-edit-footer .oe-confirm{margin-bottom:0}
+  .oe-confirm p{margin:0 0 10px;font-size:13.5px;font-weight:600;color:var(--err-ink);line-height:1.5;overflow-wrap:anywhere}
+  .oe-confirm-btns{display:flex;gap:8px;min-width:0}
+  .oe-confirm-btns .btn{flex:1 1 0;min-width:0;height:44px;font-size:14.5px;padding:0 10px}
+  .oe-request{min-width:0;background:var(--accent-weak);border-radius:14px;padding:14px;margin-bottom:10px}
+  .oe-request p{margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--accent-deep);line-height:1.55;letter-spacing:-.2px;overflow-wrap:anywhere}
   .oe-request textarea{
-    width:100%;min-height:150px;border:none;border-radius:12px;padding:10px 12px;
+    display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;
+    min-height:150px;border:none;border-radius:12px;padding:10px 12px;
     font:inherit;font-size:13px;font-weight:500;line-height:1.55;background:#fff;resize:vertical;outline:none;color:var(--ink);
   }
-  .oe-request-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-  .oe-request-actions .btn{height:44px;font-size:14.5px;flex:1;padding:0 10px}
+  .oe-request-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;min-width:0}
+  .oe-request-actions .btn{height:44px;font-size:14.5px;flex:1 1 0;min-width:0;padding:0 10px}
   @media (max-width: 480px){
-    .bottom-sheet{padding-left:16px;padding-right:16px}
-    .oe-row2{grid-template-columns:1fr}
+    .sheet-head,#order-edit-body,#order-edit-footer{padding-left:16px;padding-right:16px}
+    .oe-row2{grid-template-columns:minmax(0,1fr)}
     .oe-total b{font-size:22px}
   }
 
@@ -995,6 +1022,7 @@
     <button type="button" id="order-edit-close" class="sheet-close" data-oe-action="close">닫기</button>
   </div>
   <div id="order-edit-body"></div>
+  <div id="order-edit-footer" class="oe-footer"></div>
 </section>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
