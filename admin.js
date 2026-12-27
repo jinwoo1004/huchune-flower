@@ -2183,6 +2183,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       orderEdit.row = row;
       orderEdit.draft = makeOrderEditDraft(row);
       orderEdit.lastFocus = document.activeElement;
+      clearOrderSheetSwipeState();
+      resetOrderSheetStyles();
       renderOrderEditSheet();
       const backdrop = $('order-edit-backdrop');
       const sheet = $('order-edit-sheet');
@@ -2202,14 +2204,208 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const backdrop = $('order-edit-backdrop');
       const sheet = $('order-edit-sheet');
       const body = $('order-edit-body');
+      const footer = $('order-edit-footer');
       if (backdrop) backdrop.hidden = true;
       if (sheet) sheet.hidden = true;
-      if (body) body.innerHTML = '';
+      if (body) { body.innerHTML = ''; body.removeAttribute('data-oe-step'); }
+      if (footer) footer.innerHTML = '';
+      clearOrderSheetSwipeState();
+      resetOrderSheetStyles();
       if (!wasOpen) return;
       try { document.body.style.overflow = ''; } catch (e) { /* ignore */ }
       const lf = orderEdit.lastFocus;
       orderEdit.lastFocus = null;
       if (lf && lf.focus) { try { lf.focus({ preventScroll: true }); } catch (e3) { /* ignore */ } }
+    }
+
+    /* ---------- 주문 수정 바텀시트: 아래로 스와이프해서 닫기 ----------
+       - 헤더·핸들: 언제든 아래로 끌면 따라 내려온다.
+       - 본문(#order-edit-body): 스크롤이 맨 위(scrollTop <= 0)일 때만 아래로 당기면 따라 내려온다.
+       - 90px 이상 내리거나, 45px 넘게 빠르게(260ms 이내) 플릭하면 닫힘. 그 외는 제자리 복귀.
+       - 입력칸·버튼 위에서 시작하거나 가로 이동이 더 크면 제스처 취소. */
+    const ORDER_SHEET_CLOSE_PX = 90;
+    const ORDER_SHEET_FLICK_PX = 45;
+    const ORDER_SHEET_FLICK_MS = 260;
+    const ORDER_SHEET_BOUNCE_MS = 220;
+    const ORDER_SHEET_INTERACTIVE = 'input,textarea,select,button,a,option,label,[contenteditable="true"]';
+    const orderEditSwipe = {
+      tracking: false, dragging: false, source: '', startX: 0, startY: 0, startTime: 0, dy: 0, closing: false,
+    };
+
+    function clearOrderSheetSwipeState() {
+      const s = orderEditSwipe;
+      s.tracking = false;
+      s.dragging = false;
+      s.source = '';
+      s.startX = 0;
+      s.startY = 0;
+      s.startTime = 0;
+      s.dy = 0;
+      s.closing = false;
+    }
+
+    function resetOrderSheetStyles() {
+      const sheet = $('order-edit-sheet');
+      if (!sheet) return;
+      sheet.classList.remove('is-dragging');
+      sheet.style.transition = '';
+      sheet.style.transform = '';
+      sheet.style.animation = '';
+    }
+
+    function startOrderSheetSwipe(x, y, target) {
+      const s = orderEditSwipe;
+      if (!orderEdit.open || s.closing) return;
+      const sheet = $('order-edit-sheet');
+      const body = $('order-edit-body');
+      if (!sheet || !body || sheet.hidden) return;
+      if (!target || !target.closest) return;
+      if (target.closest('#order-edit-footer')) return; /* 하단 고정 버튼 영역은 끌지 않는다 */
+      if (target.closest(ORDER_SHEET_INTERACTIVE)) return; /* 입력칸·버튼 위에서 시작한 터치는 건드리지 않는다 */
+      const inBody = !!target.closest('#order-edit-body');
+      s.tracking = true;
+      s.dragging = false;
+      s.source = inBody ? 'body' : 'head';
+      s.startX = x;
+      s.startY = y;
+      s.startTime = Date.now();
+      s.dy = 0;
+    }
+
+    /* true를 돌려주면 호출측이 touchmove 기본 동작(스크롤·바운스)을 막는다. */
+    function moveOrderSheetSwipe(x, y) {
+      const s = orderEditSwipe;
+      if (!s.tracking) return false;
+      const dx = x - s.startX;
+      const dy = y - s.startY;
+      const adx = Math.abs(dx);
+      const ady = Math.abs(dy);
+      if (!s.dragging) {
+        /* 가로 이동이 더 크면 취소(가로 스와이프·뒤로가기 제스처 방해 금지) */
+        if (adx > 6 && adx > ady) { s.tracking = false; return false; }
+        /* 위로 올리는 동작은 취소(본문 스크롤에 맡김) */
+        if (dy < -4) { s.tracking = false; return false; }
+        if (s.source === 'body') {
+          const body = $('order-edit-body');
+          if (!body || body.scrollTop > 0) {
+            /* 본문이 맨 위가 아니면 스크롤을 방해하지 않는다 */
+            if (dy > 0) { s.tracking = false; return false; }
+            return false;
+          }
+        }
+        if (dy < 4) {
+          /* 본문 맨 위에서 아래로 당기기 시작한 순간부터 기본 스크롤을 막아 바운스를 막는다 */
+          return s.source === 'body' && dy > 0 && adx <= ady;
+        }
+        s.dragging = true;
+        const sheet = $('order-edit-sheet');
+        if (sheet) sheet.classList.add('is-dragging');
+      }
+      s.dy = Math.max(0, dy);
+      const sheet = $('order-edit-sheet');
+      if (sheet) {
+        sheet.style.animation = 'none';
+        sheet.style.transition = 'none';
+        sheet.style.transform = 'translateX(-50%) translateY(' + Math.round(s.dy) + 'px)';
+      }
+      return true;
+    }
+
+    function bounceBackOrderSheet() {
+      const sheet = $('order-edit-sheet');
+      if (!sheet) return;
+      sheet.classList.remove('is-dragging');
+      sheet.style.animation = 'none';
+      sheet.style.transition = 'transform ' + ORDER_SHEET_BOUNCE_MS + 'ms cubic-bezier(.22,.8,.3,1)';
+      sheet.style.transform = 'translateX(-50%) translateY(0px)';
+      setTimeout(function () {
+        const s = orderEditSwipe;
+        if (s.tracking || s.dragging || s.closing) return;
+        const sh = $('order-edit-sheet');
+        if (sh && orderEdit.open) {
+          sh.style.transition = '';
+          sh.style.transform = '';
+          sh.style.animation = 'none';
+        }
+      }, ORDER_SHEET_BOUNCE_MS + 30);
+    }
+
+    function endOrderSheetSwipe() {
+      const s = orderEditSwipe;
+      if (!s.tracking) return;
+      const wasDragging = s.dragging;
+      const dy = s.dy;
+      const elapsed = Date.now() - s.startTime;
+      clearOrderSheetSwipeState();
+      if (!wasDragging) return;
+      const sheet = $('order-edit-sheet');
+      if (!sheet) return;
+      const flick = dy > ORDER_SHEET_FLICK_PX && elapsed <= ORDER_SHEET_FLICK_MS;
+      if (dy >= ORDER_SHEET_CLOSE_PX || flick) {
+        s.closing = true;
+        const dist = Math.max(dy + 60, Math.round((sheet.getBoundingClientRect().height || 300) + 60));
+        sheet.classList.remove('is-dragging');
+        sheet.style.animation = 'none';
+        sheet.style.transition = 'transform ' + ORDER_SHEET_BOUNCE_MS + 'ms cubic-bezier(.22,.8,.3,1)';
+        sheet.style.transform = 'translateX(-50%) translateY(' + dist + 'px)';
+        setTimeout(function () {
+          if (!orderEditSwipe.closing) return;
+          closeOrderEdit();
+        }, ORDER_SHEET_BOUNCE_MS);
+        return;
+      }
+      bounceBackOrderSheet();
+    }
+
+    function cancelOrderSheetSwipe() {
+      const s = orderEditSwipe;
+      if (!s.tracking) return;
+      const wasDragging = s.dragging;
+      clearOrderSheetSwipeState();
+      if (wasDragging) bounceBackOrderSheet();
+    }
+
+    function bindOrderSheetSwipe(el) {
+      if (!el) return;
+      /* 터치 */
+      el.addEventListener('touchstart', function (ev) {
+        if (!orderEdit.open) return;
+        const touches = ev.touches;
+        if (!touches || touches.length !== 1) { orderEditSwipe.tracking = false; return; }
+        const t = touches[0];
+        startOrderSheetSwipe(t.clientX, t.clientY, ev.target || ev.srcElement);
+      }, { passive: true });
+      el.addEventListener('touchmove', function (ev) {
+        const touches = ev.touches;
+        if (!touches || !touches.length) return;
+        const t = touches[0];
+        const active = moveOrderSheetSwipe(t.clientX, t.clientY);
+        if (active && ev.cancelable) ev.preventDefault();
+      }, { passive: false });
+      el.addEventListener('touchend', function () { endOrderSheetSwipe(); }, { passive: true });
+      el.addEventListener('touchcancel', function () { cancelOrderSheetSwipe(); }, { passive: true });
+      /* 포인터(마우스·펜) — 터치는 위 touch 이벤트에서 처리하므로 건너뜄다 */
+      el.addEventListener('pointerdown', function (ev) {
+        if (ev.pointerType === 'touch' || !orderEdit.open) return;
+        if (typeof ev.button === 'number' && ev.button !== 0) return;
+        startOrderSheetSwipe(ev.clientX, ev.clientY, ev.target || ev.srcElement);
+        if (orderEditSwipe.tracking) {
+          try { el.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+        }
+      });
+      el.addEventListener('pointermove', function (ev) {
+        if (ev.pointerType === 'touch') return;
+        const active = moveOrderSheetSwipe(ev.clientX, ev.clientY);
+        if (active && ev.cancelable) ev.preventDefault();
+      });
+      el.addEventListener('pointerup', function (ev) {
+        if (ev.pointerType === 'touch') return;
+        endOrderSheetSwipe();
+      });
+      el.addEventListener('pointercancel', function (ev) {
+        if (ev.pointerType === 'touch') return;
+        cancelOrderSheetSwipe();
+      });
     }
 
     function orderEditStatusOptionsHtml(current) {
@@ -2221,11 +2417,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     function renderOrderEditSheet() {
       const body = $('order-edit-body');
+      const footer = $('order-edit-footer');
       const d = orderEdit.draft;
       const row = orderEdit.row;
       if (!body || !d || !row) return;
       const t = computeOrderTotals(d.qty);
       const parts = [];
+      const foot = [];
+      const prevStep = body.getAttribute('data-oe-step') || '';
+      const prevScroll = body.scrollTop;
       parts.push('<div class="oe-order-no"><span class="oe-label" style="margin:0">주문번호</span>'
         + '<b id="oe-order-no">' + escapeHtml(d.orderNo || '—') + '</b></div>');
 
@@ -2241,8 +2441,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + '<button type="button" class="btn btn-ghost" data-oe-action="request-back" id="oe-request-back">다시 '
           + (d.requestKind === 'delete' ? '확인' : '수정') + '하기</button>'
           + '</div></div>');
-        parts.push('<div class="oe-actions"><button type="button" class="btn btn-ghost" data-oe-action="close">닫기</button></div>');
+        foot.push('<div class="oe-actions"><button type="button" class="btn btn-ghost" data-oe-action="close">닫기</button></div>');
+        body.setAttribute('data-oe-step', d.step);
         body.innerHTML = parts.join('');
+        if (footer) { footer.innerHTML = foot.join(''); footer.hidden = !foot.length; }
+        body.scrollTop = 0;
         return;
       }
 
@@ -2294,14 +2497,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         }
       }
 
-      parts.push('<div class="oe-total"><span>합계 금액</span><b id="oe-total-amount">' + escapeHtml(formatWon(t.amount)) + '</b></div>');
       parts.push('<p class="oe-note">총 ' + t.totalQty + '개 · 예상 원가 ' + escapeHtml(formatWon(t.cost))
         + ' · 예상 마진 ' + escapeHtml(formatWon(t.margin)) + '</p>');
 
-      if (d.error) parts.push('<div class="oe-error" role="alert">' + escapeHtml(d.error) + '</div>');
+      /* 합계·오류 배너·저장/삭제 버튼은 시트 맨 아래 고정 푸터에 둔다 (본문을 스크롤해도 항상 보이게) */
+      if (d.error) foot.push('<div class="oe-error" role="alert">' + escapeHtml(d.error) + '</div>');
 
       if (d.step === 'confirm-delete') {
-        parts.push('<div class="oe-confirm" role="alertdialog" aria-label="주문 삭제 확인">'
+        foot.push('<div class="oe-confirm" role="alertdialog" aria-label="주문 삭제 확인">'
           + '<p><b>' + escapeHtml(d.orderNo) + '</b> 주문을 정말 삭제할까요? 구글 시트에서도 지워지며 되돌릴 수 없어요.</p>'
           + '<div class="oe-confirm-btns">'
           + '<button type="button" class="btn btn-danger" data-oe-action="delete-confirm" id="oe-delete-confirm"'
@@ -2310,14 +2513,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           + (d.saving ? ' disabled' : '') + '>취소</button>'
           + '</div></div>');
       } else {
-        parts.push('<div class="oe-actions">'
+        foot.push('<div class="oe-total"><span>합계 금액</span><b id="oe-total-amount">' + escapeHtml(formatWon(t.amount)) + '</b></div>');
+        foot.push('<div class="oe-actions">'
           + '<button type="button" class="btn btn-primary btn-block" data-oe-action="save" id="oe-save"'
           + (d.saving ? ' disabled' : '') + '>' + (d.saving ? '저장 중…' : '저장하기') + '</button>'
           + '<button type="button" class="btn btn-soft-danger btn-block" data-oe-action="delete" id="oe-delete"'
           + (d.saving ? ' disabled' : '') + '>주문 삭제</button>'
           + '</div>');
       }
+      body.setAttribute('data-oe-step', d.step);
       body.innerHTML = parts.join('');
+      if (footer) { footer.innerHTML = foot.join(''); footer.hidden = !foot.length; }
+      if (prevStep === d.step && prevScroll) body.scrollTop = prevScroll; else body.scrollTop = 0;
       bindOrderEditInputs();
       if (d.step === 'confirm-delete') {
         const cb = $('oe-delete-cancel');
@@ -3215,6 +3422,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (!btn) return;
           handleOrderEditAction(btn.getAttribute('data-oe-action'), btn);
         });
+        bindOrderSheetSwipe(oeSheet);
       }
       const oeBackdrop = $('order-edit-backdrop');
       if (oeBackdrop) oeBackdrop.addEventListener('click', closeOrderEdit);
@@ -3236,6 +3444,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       openOrderEdit: openOrderEdit,
       closeOrderEdit: closeOrderEdit,
       renderOrderEditSheet: renderOrderEditSheet,
+      ORDER_SHEET_CLOSE_PX: ORDER_SHEET_CLOSE_PX,
+      ORDER_SHEET_FLICK_PX: ORDER_SHEET_FLICK_PX,
+      ORDER_SHEET_FLICK_MS: ORDER_SHEET_FLICK_MS,
       renderDashboard: renderDashboard,
       renderPhotos: renderPhotos,
       loadPhotos: loadPhotos,
