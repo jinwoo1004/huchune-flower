@@ -289,6 +289,11 @@ function parseCarPlate(requestNote) {
   return { carPlate: carPlate, cleanNote: cleanNote };
 }
 
+/** 복사용 차량번호: 화면 표기는 그대로 두고 복사할 때만 모든 공백을 없앤다. 예) '41다 6631' → '41다6631' */
+function plateForCopy(carPlate) {
+  return carPlate == null ? '' : String(carPlate).replace(/\s+/g, '');
+}
+
 /** 요청 문구와 차량번호를 주문 페이지와 같은 형식의 요청 사항 문자열로 합친다. */
 function composeRequestNote(cleanNote, carPlate) {
   const note = cleanNote == null ? '' : String(cleanNote);
@@ -1502,6 +1507,7 @@ const AdminCore = {
   escapeHtml: escapeHtml,
   compactText: compactText,
   parseCarPlate: parseCarPlate,
+  plateForCopy: plateForCopy,
   composeRequestNote: composeRequestNote,
   carChipHtml: carChipHtml,
   CAR_CHIP_COPY_TOAST: CAR_CHIP_COPY_TOAST,
@@ -1695,6 +1701,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         showTab(initialTab);
         normalizeHash(initialTab);
         renderDashboard();
+        refreshOrdersFromApi();
         refreshPurchasesFromApi();
       } catch (err) {
         showLoginError(err && err.code === 'invalid_code' ? '코드가 맞지 않아요' : (err && err.message) || '확인하지 못했어요.');
@@ -1716,6 +1723,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           showTab(initialTab);
           normalizeHash(initialTab);
           renderDashboard();
+          refreshOrdersFromApi();
           refreshPurchasesFromApi();
           return;
         } catch (err) {
@@ -1758,7 +1766,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         app.snapshot = snapshot;
         renderDashboard();
         try { await loadPhotos(); } catch (e) { /* 사진·상품을 못 불러와도 주문 스냅샷은 반영 */ }
-        refreshPurchasesFromApi();
+        await Promise.all([refreshOrdersFromApi(), refreshPurchasesFromApi()]);
         if (!auto) showToast('새로고침했어요');
         return true;
       } catch (err) {
@@ -2658,6 +2666,28 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           renderPurchaseList();
         }
       } catch (e) { /* 오프라인이면 스냅샷의 사입 내역을 그대로 둔다 */ }
+    }
+
+    /** 저장된 스냅샷과 별개로 Apps Script의 최신 주문내역을 바로 받아 온다(있으면).
+        실패(네트워크 오류·구버전 배포 응답 등)면 기존 스냅샷 rows를 그대로 둔다. */
+    async function refreshOrdersFromApi() {
+      if (!String(PHOTO_API_URL == null ? '' : PHOTO_API_URL).trim()) return false;
+      if (!app.codeHash || !app.snapshot) return false;
+      try {
+        const sep = PHOTO_API_URL.indexOf('?') === -1 ? '?' : '&';
+        const url = PHOTO_API_URL + sep + 'mode=orders&codeHash=' + encodeURIComponent(app.codeHash) + '&ts=' + Date.now();
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (data && data.ok === true && Array.isArray(data.rows)) {
+          app.snapshot.rows = data.rows;
+          app.snapshot.rowCount = data.rows.length;
+          if (data.generatedAt) app.snapshot.generatedAt = data.generatedAt;
+          renderDashboard();
+          return true;
+        }
+      } catch (e) { /* 오프라인이면 스냅샷의 주문 목록을 그대로 둔다 */ }
+      return false;
     }
 
     async function handlePurchaseSubmit(ev) {
@@ -4348,7 +4378,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const copyChip = ev.target.closest ? ev.target.closest('[data-action="copy-car-chip"]') : null;
         if (copyChip) {
           ev.stopPropagation();
-          const plate = copyChip.getAttribute('data-plate') || '';
+          const plate = plateForCopy(copyChip.getAttribute('data-plate') || '');
           if (!plate) return;
           const ok = await copyText(plate);
           showToast(ok ? CAR_CHIP_COPY_TOAST : '차량번호를 직접 복사해 주세요: ' + plate);
@@ -4356,7 +4386,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         }
         const copyCarBtn = ev.target.closest ? ev.target.closest('[data-action="copy-car-plate"]') : null;
         if (copyCarBtn) {
-          const plate = copyCarBtn.getAttribute('data-plate') || '';
+          const plate = plateForCopy(copyCarBtn.getAttribute('data-plate') || '');
           if (!plate) return;
           const ok = await copyText(plate);
           showToast(ok ? CAR_PLATE_COPY_TOAST : '차량번호를 직접 복사해 주세요: ' + plate);
@@ -4369,7 +4399,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
       body.addEventListener('keydown', function (ev) {
         if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
-        if (ev.target && ev.target.closest && ev.target.closest('[data-action="edit-order"],[data-action="copy-car-chip"]')) return;
+        if (ev.target && ev.target.closest && ev.target.closest('[data-action="edit-order"],[data-action="copy-car-chip"],[data-action="copy-car-plate"]')) return;
         const rowEl = ev.target.closest ? ev.target.closest('.order-row') : null;
         if (rowEl) { ev.preventDefault(); toggleRow(rowEl); }
       });
