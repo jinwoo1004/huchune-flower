@@ -192,7 +192,9 @@
   .nick-notice strong{display:block;font-size:17px;font-weight:800;line-height:1.36;letter-spacing:-.4px;color:var(--ink);word-break:keep-all}
   .nick-notice strong em{font-style:normal;color:#D9480F}
   .nick-notice p{margin:4px 0 0;font-size:15px;font-weight:700;line-height:1.4;letter-spacing:-.3px;color:#D92D20;word-break:keep-all}
-  .nick-notice .nick-notice-where{margin:9px 0 0;padding-top:8px;border-top:1px dashed #F5C9A3;font-size:13.5px;font-weight:700;line-height:1.45;letter-spacing:-.25px;color:#8A4B00;word-break:keep-all}
+  .nick-notice .nick-notice-where{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:9px 0 0;padding-top:8px;border-top:1px dashed #F5C9A3;font-size:13.5px;font-weight:700;line-height:1.45;letter-spacing:-.25px;color:#8A4B00;word-break:keep-all}
+  .nick-notice-where .nick-notice-badge{display:inline-flex;align-items:center;flex:0 0 auto;padding:2px 9px;border-radius:999px;background:#FFD8B3;color:#7A3E00;font-size:12px;font-weight:800;line-height:1.45;letter-spacing:-.2px;white-space:nowrap}
+  .nick-notice-where .nick-notice-path{min-width:0}
   .nick-notice-where b{font-weight:800;color:#6B3A00}
 
   /* 하단 고정 바: 합계 + 전체 폭 버튼 */
@@ -1822,7 +1824,7 @@ function renderInfo(){
       '<div class="nick-notice-body">' +
         '<strong><em>당근 닉네임</em>으로 정확히 적어 주세요</strong>' +
         '<p>닉네임이 맞지 않으면 주문 확인이 안 돼요</p>' +
-        '<p class="nick-notice-where">확인 위치: 당근 앱 → <b>나의 당근</b> &gt; 맨 위 프로필</p>' +
+        '<p class="nick-notice-where"><span class="nick-notice-badge">확인 위치</span><span class="nick-notice-path">당근 앱 &gt; <b>나의 당근</b> &gt; 맨 위 프로필</span></p>' +
       '</div>' +
     '</div>' +
     '<label class="field-label" for="memo">요청 사항 (선택)</label>' +
