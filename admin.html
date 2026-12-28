@@ -115,16 +115,23 @@
   .topbar-brand-sub{font-size:12.5px;font-weight:700;color:var(--text-mid);letter-spacing:-0.1px;white-space:nowrap}
   .top-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
   .top-actions .btn-ghost{color:var(--ink);font-weight:700}
-  .refresh-btn{gap:5px;padding:0 11px;height:36px;font-size:13.5px}
-  .refresh-btn .refresh-ico{width:15px;height:15px;flex:0 0 auto;display:block}
-  .refresh-btn.is-spinning .refresh-ico{animation:refreshSpin .7s linear infinite}
-  @keyframes refreshSpin{to{transform:rotate(360deg)}}
-  .refresh-btn:disabled{opacity:.7}
-  .freshness{
-    font-size:12.5px;font-weight:700;color:#333D4B;letter-spacing:-0.1px;white-space:nowrap;
-    padding:6px 10px;border-radius:99px;background:var(--fill);
+  /* 상단 갱신 시각 뱃지(#freshness)와 새로고침 뱃지(#refresh-btn)는 같은 캡슐(pill) 모양·크기로 통일 */
+  .top-actions .freshness,
+  .top-actions .refresh-btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;
+    height:32px;padding:0 11px;border:0;border-radius:99px;background:var(--fill);
+    color:#333D4B;font-size:12.5px;font-weight:700;letter-spacing:-0.1px;line-height:1;
+    white-space:nowrap;
   }
-  .freshness.stale{background:var(--warn-bg);color:var(--warn-ink);box-shadow:inset 0 0 0 1px var(--warn-line)}
+  .top-actions .freshness{cursor:default}
+  .top-actions .refresh-btn{cursor:pointer;transition:background .15s, opacity .15s, transform .1s}
+  .top-actions .refresh-btn:hover:not(:disabled){background:var(--line-strong)}
+  .top-actions .refresh-btn:active:not(:disabled){transform:scale(.985)}
+  .top-actions .refresh-btn .refresh-ico{width:14px;height:14px;flex:0 0 auto;display:block}
+  .top-actions .refresh-btn.is-spinning .refresh-ico{animation:refreshSpin .7s linear infinite}
+  @keyframes refreshSpin{to{transform:rotate(360deg)}}
+  .top-actions .refresh-btn:disabled{opacity:.7;cursor:default}
+  .top-actions .freshness.stale{background:var(--warn-bg);color:var(--warn-ink);box-shadow:inset 0 0 0 1px var(--warn-line)}
 
   /* 대시보드 = 1화면 높이 앱 셸(상단바 · 스크롤 본문 · 구매내역 바) */
   #view-dashboard{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
@@ -810,7 +817,8 @@
     .topbar-inner{padding:8px 20px;gap:6px}
     .topbar-brand-name{font-size:19px}
     .topbar-brand-sub{display:inline}
-    .freshness{font-size:11.5px;padding:5px 8px}
+    .top-actions .freshness,
+    .top-actions .refresh-btn{height:30px;padding:0 10px;font-size:12px}
     .btn-ghost{height:34px;padding:0 9px;font-size:12.5px}
     .tabs{padding:0 20px}
     .tab{font-size:15.5px;padding:9px 2px 8px}
