@@ -969,11 +969,23 @@ function freshnessInfo(generatedAt, nowMs) {
   if (!isFinite(genMs)) return { text: '갱신 시각 모름', stale: true, diffMin: Infinity, detail: '' };
   const diffMin = Math.max(0, Math.floor((nowMs - genMs) / 60000));
   let rel;
-  if (diffMin < 1) rel = '방금 갱신';
+  if (diffMin < 1) rel = '지금';
   else if (diffMin < 60) rel = diffMin + '분 전 기준';
   else if (diffMin < 1440) rel = Math.floor(diffMin / 60) + '시간 전 기준';
   else rel = Math.floor(diffMin / 1440) + '일 전 기준';
   return { text: rel, stale: diffMin >= STALE_MINUTES, diffMin: diffMin, detail: formatKstDateTime(genMs) + ' 갱신' };
+}
+
+/** mode=orders 실시간 주문 응답을 스냅샷에 반영한다.
+ *  성공(ok===true && rows 배열)일 때만 rows·rowCount를 바꾸고, 갱신 시각은 지금 시각으로 맞춘다
+ *  (서버·클라이언트 시계 차이로 '1분 전 기준'이 뜨지 않게).
+ *  실패(오프라인·오류·구버전 응답)면 아무것도 바꾸지 않고 false를 돌려줘 스냅샷의 실제 시각을 유지한다. */
+function applyOrdersApiSnapshot(snapshot, data, nowIso) {
+  if (!snapshot || !data || data.ok !== true || !Array.isArray(data.rows)) return false;
+  snapshot.rows = data.rows;
+  snapshot.rowCount = data.rows.length;
+  snapshot.generatedAt = nowIso || new Date().toISOString();
+  return true;
 }
 
 function statusClassOf(status) {
@@ -1530,6 +1542,7 @@ const AdminCore = {
   buildSizeBreakdown: buildSizeBreakdown,
   buildPickupSchedule: buildPickupSchedule,
   freshnessInfo: freshnessInfo,
+  applyOrdersApiSnapshot: applyOrdersApiSnapshot,
   statusClassOf: statusClassOf,
   bytesToHex: bytesToHex,
   hexToBytes: hexToBytes,
@@ -1762,11 +1775,19 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (errEl) errEl.hidden = true;
       if (btn) { btn.classList.add('is-spinning'); btn.disabled = true; }
       try {
+        /* 스냅샷·실시간 주문·사진을 병렬로 받아 온다.
+           스냅샷만 먼저 그리면 순간적으로 예전 시각('N분 전 기준')이 보이므로,
+           실시간 주문 응답까지 합친 뒤 한 번에 그린다. */
+        const photosP = Promise.resolve().then(function () { return loadPhotos(); })
+          .catch(function () { /* 사진·상품을 못 불러와도 주문 스냅샷은 반영 */ });
+        const ordersP = fetchOrdersFromApi();
         const snapshot = await openWithHash(app.codeHash);
         app.snapshot = snapshot;
+        /* 성공하면 최신 실제 주문건 + '지금' 뱃지로 즉시 반영, 실패하면 스냅샷의 실제 시각 유지 */
+        applyOrdersApiSnapshot(app.snapshot, await ordersP);
         renderDashboard();
-        try { await loadPhotos(); } catch (e) { /* 사진·상품을 못 불러와도 주문 스냅샷은 반영 */ }
-        await Promise.all([refreshOrdersFromApi(), refreshPurchasesFromApi()]);
+        await photosP;
+        await refreshPurchasesFromApi();
         if (!auto) showToast('새로고침했어요');
         return true;
       } catch (err) {
@@ -2668,25 +2689,29 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       } catch (e) { /* 오프라인이면 스냅샷의 사입 내역을 그대로 둔다 */ }
     }
 
-    /** 저장된 스냅샷과 별개로 Apps Script의 최신 주문내역을 바로 받아 온다(있으면).
-        실패(네트워크 오류·구버전 배포 응답 등)면 기존 스냅샷 rows를 그대로 둔다. */
-    async function refreshOrdersFromApi() {
-      if (!String(PHOTO_API_URL == null ? '' : PHOTO_API_URL).trim()) return false;
-      if (!app.codeHash || !app.snapshot) return false;
+    /** Apps Script의 최신 주문내역(mode=orders) 원본 응답을 받아 온다. 실패하면 null. */
+    async function fetchOrdersFromApi() {
+      if (!String(PHOTO_API_URL == null ? '' : PHOTO_API_URL).trim()) return null;
+      if (!app.codeHash) return null;
       try {
         const sep = PHOTO_API_URL.indexOf('?') === -1 ? '?' : '&';
         const url = PHOTO_API_URL + sep + 'mode=orders&codeHash=' + encodeURIComponent(app.codeHash) + '&ts=' + Date.now();
         const res = await fetch(url, { cache: 'no-store' });
-        if (!res.ok) return false;
+        if (!res.ok) return null;
         const data = await res.json();
-        if (data && data.ok === true && Array.isArray(data.rows)) {
-          app.snapshot.rows = data.rows;
-          app.snapshot.rowCount = data.rows.length;
-          if (data.generatedAt) app.snapshot.generatedAt = data.generatedAt;
-          renderDashboard();
-          return true;
-        }
-      } catch (e) { /* 오프라인이면 스냅샷의 주문 목록을 그대로 둔다 */ }
+        return data || null;
+      } catch (e) { return null; /* 오프라인이면 스냅샷의 주문 목록을 그대로 둔다 */ }
+    }
+
+    /** 저장된 스냅샷과 별개로 Apps Script의 최신 주문내역을 바로 받아 온다(있으면).
+        실패(네트워크 오류·구버전 배포 응답 등)면 기존 스냅샷 rows·시각을 그대로 둔다. */
+    async function refreshOrdersFromApi() {
+      if (!app.codeHash || !app.snapshot) return false;
+      const data = await fetchOrdersFromApi();
+      if (applyOrdersApiSnapshot(app.snapshot, data)) {
+        renderDashboard();
+        return true;
+      }
       return false;
     }
 
