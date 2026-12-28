@@ -161,8 +161,6 @@
   }
   .pitem:active{background:#FAFBFC}
 
-  .sub-label{display:block;font-size:13px;font-weight:700;color:var(--sub);letter-spacing:-.1px;margin:22px 0 10px}
-  .chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
   .chip{
     height:44px;border:none;background:var(--fill);color:#4E5968;border-radius:12px;padding:0;
     display:flex;align-items:center;justify-content:center;
@@ -601,7 +599,6 @@
   @media (max-width:350px){
     .pitem .plabel{display:none}
     .pitem .pval{font-size:14px}
-    .chips{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
 
   /* 꽃 사진: 사이즈 썸네일 · 확대 뷰어 */
@@ -1285,11 +1282,6 @@ function snapTimeStr(v){
   if (m > TIME_MAX) m = TIME_MAX;
   return minToTime(m);
 }
-function quickTimes(){
-  var a = [];
-  for (var m = TIME_MIN; m <= TIME_MAX; m += TIME_STEP) a.push(minToTime(m));
-  return a;
-}
 function dateMaxYMD(){ return addDaysYMD(todayYMD(), DATE_MAX_DAYS); }
 function setDate(v){
   var today = todayYMD(), maxD = dateMaxYMD();
@@ -1325,12 +1317,6 @@ function updatePickupUI(){
     var tr = $('timeRow'); if (tr) tr.classList.toggle('on', !!state.time);
     var tin = $('time');
     if (tin && document.activeElement !== tin && tin.value !== (state.time || '')) tin.value = state.time || '';
-  }
-  var scr = $('screen');
-  if (scr){
-    scr.querySelectorAll('[data-time]').forEach(function(x){
-      x.setAttribute('aria-pressed', state.time === x.getAttribute('data-time'));
-    });
   }
 }
 
@@ -1815,12 +1801,6 @@ function renderPickup(){
       '<span class="pchev" aria-hidden="true">›</span>' +
       '<input class="native" id="time" type="time" value="' + esc(state.time) + '" min="10:00" max="20:00" step="1800" aria-label="픽업 시간 선택">' +
     '</label>' +
-  '</div>' +
-  '<span class="sub-label">빠른 선택</span>' +
-  '<div class="chips">' +
-    quickTimes().map(function(t){
-      return '<button type="button" class="chip" data-time="' + t + '" aria-pressed="' + (state.time === t) + '">' + t + '</button>';
-    }).join('') +
   '</div>';
 }
 
@@ -1919,12 +1899,6 @@ function bind(){
   });
   scr.querySelectorAll('[data-dec]').forEach(function(b){
     b.addEventListener('click', function(){ changeQty(b.getAttribute('data-dec'), -1); });
-  });
-
-  scr.querySelectorAll('[data-time]').forEach(function(b){
-    b.addEventListener('click', function(){
-      setTime(b.getAttribute('data-time'));
-    });
   });
 
   var rvLink = scr.querySelector('#openReviewLink');
